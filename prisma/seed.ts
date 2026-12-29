@@ -7,6 +7,22 @@ loadEnvConfig(process.cwd());
 const prisma = new PrismaClient();
 
 const DEFAULT_COMPANY_ID = "company_default";
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const ALLOW_INSECURE_SEED_DEFAULTS =
+  process.env.ALLOW_INSECURE_SEED_DEFAULTS === "true";
+
+function assertSecureSeedPassword(
+  envName: string,
+  configured: string | undefined,
+  defaultPassword: string,
+): void {
+  if (!IS_PRODUCTION || ALLOW_INSECURE_SEED_DEFAULTS) return;
+  if (!configured || configured === defaultPassword || configured.length < 8) {
+    throw new Error(
+      `[seed] ${envName} precisa ser definido com uma senha forte (mínimo 8 caracteres, diferente do valor padrão) antes do primeiro deploy em produção.`,
+    );
+  }
+}
 
 const DEFAULT_PLANS = [
   {
@@ -235,13 +251,19 @@ async function seedMasterUser() {
   const username = (process.env.SEED_MASTER_USERNAME || "master")
     .trim()
     .toLowerCase();
-  const password = process.env.SEED_MASTER_PASSWORD || "master123";
-
   const existing = await prisma.user.findFirst({
     where: { OR: [{ email }, { username }, { role: "SUPER_ADMIN" }] },
     select: { id: true },
   });
   if (existing) return false;
+
+  const configuredPassword = process.env.SEED_MASTER_PASSWORD;
+  assertSecureSeedPassword(
+    "SEED_MASTER_PASSWORD",
+    configuredPassword,
+    "master123",
+  );
+  const password = configuredPassword || "master123";
 
   await prisma.user.create({
     data: {
@@ -268,7 +290,13 @@ async function seedUsers() {
 
     if (existing) continue;
 
-    const password = process.env[user.passwordEnv] || user.defaultPassword;
+    const configuredPassword = process.env[user.passwordEnv];
+    assertSecureSeedPassword(
+      user.passwordEnv,
+      configuredPassword,
+      user.defaultPassword,
+    );
+    const password = configuredPassword || user.defaultPassword;
     await prisma.user.create({
       data: {
         name: user.name,

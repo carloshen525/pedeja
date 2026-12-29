@@ -1,6 +1,8 @@
 node_modules
 .next
 uploads
+backups
+.env.production
 .git
 .gitignore
 .env

@@ -1,3 +1,5 @@
+# Ambiente de DESENVOLVIMENTO/DEMONSTRAÇÃO local (porta 3100, credenciais padrão).
+# Para produção use docker-compose.prod.yml (HTTPS + secrets obrigatórios) ou o EasyPanel.
 services:
   db:
     image: postgres:16-alpine
@@ -39,6 +41,8 @@ services:
       PORT: 3000
       UPLOAD_DIR: /app/uploads
       SEED_DATABASE: ${SEED_DATABASE:-true}
+      # Somente para o ambiente local de demonstração; em produção o seed recusa senhas padrão.
+      ALLOW_INSECURE_SEED_DEFAULTS: "true"
       SHOW_DEMO_CREDENTIALS: ${SHOW_DEMO_CREDENTIALS:-true}
       SEED_MASTER_EMAIL: ${SEED_MASTER_EMAIL:-master@pedeja.com}
       SEED_MASTER_USERNAME: ${SEED_MASTER_USERNAME:-master}

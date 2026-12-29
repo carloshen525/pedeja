@@ -1,0 +1,111 @@
+# Stack de produção seguro para VPS com HTTPS automático (Caddy).
+# Uso:
+#   cp .env.production.example .env.production   (preencha com secrets fortes)
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#
+# - O Postgres e a aplicação NÃO publicam portas no host; apenas o proxy (Caddy) é exposto em 80/443.
+# - Todos os secrets são obrigatórios: não há valores padrão fracos.
+# - O seed recusa senhas padrão em produção (ALLOW_INSECURE_SEED_DEFAULTS=false).
+# - Uploads e banco ficam em volumes persistentes nomeados.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Defina POSTGRES_DB no .env.production}
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER no .env.production}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env.production}
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - internal
+
+  app:
+    image: pedeja-app:prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    stop_grace_period: 15s
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?Defina SESSION_SECRET com pelo menos 32 caracteres aleatorios}
+      TZ: ${TZ:-America/Sao_Paulo}
+      PORT: 3000
+      UPLOAD_DIR: /app/uploads
+      SEED_DATABASE: ${SEED_DATABASE:-true}
+      ALLOW_INSECURE_SEED_DEFAULTS: "false"
+      SHOW_DEMO_CREDENTIALS: "false"
+      SEED_MASTER_EMAIL: ${SEED_MASTER_EMAIL:?Defina SEED_MASTER_EMAIL}
+      SEED_MASTER_USERNAME: ${SEED_MASTER_USERNAME:-master}
+      SEED_MASTER_PASSWORD: ${SEED_MASTER_PASSWORD:?Defina SEED_MASTER_PASSWORD}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Defina SEED_ADMIN_PASSWORD}
+      SEED_ATTENDANT_PASSWORD: ${SEED_ATTENDANT_PASSWORD:?Defina SEED_ATTENDANT_PASSWORD}
+      SEED_CASHIER_PASSWORD: ${SEED_CASHIER_PASSWORD:?Defina SEED_CASHIER_PASSWORD}
+      SEED_KITCHEN_PASSWORD: ${SEED_KITCHEN_PASSWORD:?Defina SEED_KITCHEN_PASSWORD}
+    volumes:
+      - uploads_data:/app/uploads
+    networks:
+      - internal
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  proxy:
+    image: caddy:2-alpine
+    restart: always
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:?Defina DOMAIN no .env.production}
+      ACME_EMAIL: ${ACME_EMAIL:?Defina ACME_EMAIL no .env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - internal
+
+volumes:
+  postgres_data:
+    name: pedeja_prod_postgres_data
+  uploads_data:
+    name: pedeja_prod_uploads_data
+  caddy_data:
+    name: pedeja_prod_caddy_data
+  caddy_config:
+    name: pedeja_prod_caddy_config
+
+networks:
+  internal:
+    name: pedeja_prod_internal
+    driver: bridge

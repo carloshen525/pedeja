@@ -109,7 +109,9 @@ O container da aplicação executa automaticamente, na inicialização:
 | --- | --- | --- |
 | Super Admin / Master | `master@pedeja.com` | `master123` |
 
-> As credenciais acima são apenas os valores padrão de desenvolvimento. Em produção, defina `SEED_MASTER_EMAIL`, `SEED_MASTER_USERNAME`, `SEED_MASTER_PASSWORD`, `SEED_ADMIN_PASSWORD`, `SEED_ATTENDANT_PASSWORD`, `SEED_CASHIER_PASSWORD`, `SEED_KITCHEN_PASSWORD` e `SESSION_SECRET` antes do primeiro deploy, e mantenha `SHOW_DEMO_CREDENTIALS=false`.
+> As credenciais acima são apenas os valores padrão de desenvolvimento. Em produção, defina `SEED_MASTER_EMAIL`, `SEED_MASTER_USERNAME`, `SEED_MASTER_PASSWORD`, `SEED_ADMIN_PASSWORD`, `SEED_ATTENDANT_PASSWORD`, `SEED_CASHIER_PASSWORD`, `SEED_KITCHEN_PASSWORD` e `SESSION_SECRET` antes do primeiro deploy, mantenha `SHOW_DEMO_CREDENTIALS=false` e `ALLOW_INSECURE_SEED_DEFAULTS=false`.
+>
+> **Proteção do seed em produção:** com `NODE_ENV=production` e `ALLOW_INSECURE_SEED_DEFAULTS=false`, o seed recusa criar usuários com senhas padrão ou com menos de 8 caracteres e interrompe o start com uma mensagem clara. O `docker-compose.yml` local define `ALLOW_INSECURE_SEED_DEFAULTS=true` apenas para demonstração; nunca use esse compose em produção.
 >
 > O seed só cria registros ausentes: ele não sobrescreve senhas, produtos, preços ou planos já alterados. Empresas existentes antes da atualização SaaS são vinculadas automaticamente à empresa padrão `Meu Estabelecimento` pela migration.
 
@@ -480,6 +482,7 @@ SESSION_SECRET=cole-aqui-uma-chave-aleatoria-com-32-ou-mais-caracteres
 TZ=America/Sao_Paulo
 UPLOAD_DIR=/app/uploads
 SEED_DATABASE=true
+ALLOW_INSECURE_SEED_DEFAULTS=false
 SHOW_DEMO_CREDENTIALS=false
 SEED_MASTER_EMAIL=master@seudominio.com
 SEED_MASTER_USERNAME=master
@@ -509,14 +512,42 @@ SEED_KITCHEN_PASSWORD=uma-senha-forte
 - [ ] Uma única réplica da aplicação (ou adapter Redis do Socket.IO se escalar horizontalmente; com múltiplas réplicas, o diretório de uploads também precisa ser compartilhado).
 - [ ] Health check `/api/health` monitorado.
 
-### Deploy via Docker Compose em VPS
+### Deploy seguro em VPS com HTTPS automático (produção)
+
+O repositório inclui `docker-compose.prod.yml` e `deploy/Caddyfile` para uma implantação de produção fechada: **somente o Caddy publica portas (80/443)**; PostgreSQL e aplicação ficam em rede interna, com HTTPS automático (Let's Encrypt), HSTS e cabeçalhos de segurança.
+
+Pré-requisitos: VPS Linux com Docker + Docker Compose, portas 80 e 443 liberadas no firewall e um registro DNS do domínio apontando para o IP do servidor.
 
 ```bash
-# Crie um .env com SESSION_SECRET forte, POSTGRES_PASSWORD e SHOW_DEMO_CREDENTIALS=false
-docker compose up -d --build
+# 1. Clone o repositório no servidor
+git clone https://github.com/carloshen525/pedeja.git && cd pedeja
+
+# 2. Crie o arquivo de ambiente de produção (não versionado)
+cp .env.production.example .env.production
+# Edite .env.production e preencha DOMAIN, ACME_EMAIL, senhas fortes e secrets.
+# Gere valores aleatórios com:
+#   openssl rand -base64 36
+#   openssl rand -hex 24
+
+# 3. Suba o stack de produção (build + migrations + seed + Caddy/HTTPS)
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+
+# 4. Acompanhe logs e saúde
+docker compose --env-file .env.production -f docker-compose.prod.yml ps
+docker compose --env-file .env.production -f docker-compose.prod.yml logs -f app proxy
 ```
 
-Coloque um proxy reverso (Traefik, Nginx, Caddy) com HTTPS e suporte a WebSocket na frente da porta `APP_PORT`.
+Observações de segurança do stack de produção:
+
+- `SESSION_SECRET`, `POSTGRES_PASSWORD` e todas as senhas `SEED_*` são obrigatórios (`${VAR:?}`); não há valores padrão fracos.
+- `ALLOW_INSECURE_SEED_DEFAULTS=false` e `SHOW_DEMO_CREDENTIALS=false` são fixados no compose de produção.
+- O Postgres e a aplicação não expõem portas no host; o acesso externo passa apenas pelo Caddy com TLS.
+- Volumes persistentes: `pedeja_prod_postgres_data`, `pedeja_prod_uploads_data`, `pedeja_prod_caddy_data` e `pedeja_prod_caddy_config`.
+- Atualizações: `git pull` e `docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build` (dados e uploads preservados).
+- Backup do banco: `docker compose --env-file .env.production -f docker-compose.prod.yml exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc > backup-$(date +%F).dump` (agende no cron e guarde fora do servidor). Faça também backup do volume de uploads.
+- Após o primeiro deploy, acesse `https://SEU_DOMINIO/admin/login`, troque a senha do master e desative/altere os acessos de demonstração da empresa padrão. Opcionalmente defina `SEED_DATABASE=false`.
+
+> O `docker-compose.yml` da raiz é destinado a desenvolvimento/demonstração local (porta 3100 publicada, credenciais padrão e seed permissivo). Não o utilize em produção.
 
 ## Qualidade e testes
 
