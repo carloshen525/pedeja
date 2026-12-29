@@ -1,0 +1,12 @@
+import type { Metadata } from "next";
+import { AdminDashboardView } from "@/components/admin/admin-dashboard-view";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Painel Master",
+};
+
+export default function AdminDashboardPage() {
+  return <AdminDashboardView />;
+}
