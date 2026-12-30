@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatOrderNumber } from "@/lib/format";
+import { formatTableLabel } from "@/lib/order-display";
 import { ApiClientError } from "@/services/api-client";
 import { ordersService } from "@/services/orders.service";
 import type { OrderDTO } from "@/types/order";
@@ -57,7 +57,7 @@ export function NewOrderDialog({
         customerName: customerName.trim() || null,
         tableNumber: tableNumber.trim() || null,
       });
-      toast.success(`Comanda ${formatOrderNumber(order.number)} aberta.`);
+      toast.success(`Comanda aberta · ${formatTableLabel(order.tableNumber)}.`);
       onCreated(order);
     } catch (requestError) {
       setError(

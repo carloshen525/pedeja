@@ -97,6 +97,7 @@ export interface AdminCompanyDetailDTO extends AdminCompanyDTO {
     id: string;
     number: number;
     customerName: string | null;
+    tableNumber: string | null;
     status: OrderStatus;
     total: number;
     createdAt: string;

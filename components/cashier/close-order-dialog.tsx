@@ -24,7 +24,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatCurrency, formatOrderNumber } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
+import {
+  formatTableLabel,
+  tableReferenceSuffix,
+} from "@/lib/order-display";
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHOD_SHORT_LABELS,
@@ -108,7 +112,7 @@ export function CloseOrderDialog({
 
     try {
       const closed = await ordersService.close(order.id, paymentMethod);
-      toast.success(`Comanda ${formatOrderNumber(order.number)} fechada!`, {
+      toast.success(`Comanda${tableReferenceSuffix(order.tableNumber)} fechada!`, {
         description: `${formatCurrency(closed.total)} em ${PAYMENT_METHOD_LABELS[paymentMethod]}.`,
       });
       onClosed(closed);
@@ -137,9 +141,7 @@ export function CloseOrderDialog({
           <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
             <Wallet className="h-5 w-5" />
           </div>
-          <DialogTitle>
-            Fechar comanda {order ? formatOrderNumber(order.number) : ""}
-          </DialogTitle>
+          <DialogTitle>Fechar comanda</DialogTitle>
           <DialogDescription>
             Confira os itens, selecione a forma de pagamento e confirme o
             recebimento.
@@ -151,17 +153,12 @@ export function CloseOrderDialog({
             <div className="rounded-2xl border bg-muted/35 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">
-                    {order.customerName ||
-                      (order.tableNumber
-                        ? `Mesa ${order.tableNumber}`
-                        : "Sem identificação")}
+                  <p className="truncate text-base font-bold">
+                    {formatTableLabel(order.tableNumber)}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {totalItems} {totalItems === 1 ? "item" : "itens"}
-                    {order.customerName && order.tableNumber
-                      ? ` · Mesa ${order.tableNumber}`
-                      : ""}
+                    {order.customerName || "Sem identificação"} · {totalItems}{" "}
+                    {totalItems === 1 ? "item" : "itens"}
                   </p>
                 </div>
                 <div className="text-right">

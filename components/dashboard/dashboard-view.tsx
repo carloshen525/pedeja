@@ -28,7 +28,8 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useRealtime } from "@/hooks/use-realtime";
 import { useSession } from "@/hooks/use-session";
-import { formatCurrency, formatOrderNumber, formatTime } from "@/lib/format";
+import { formatCurrency, formatTime } from "@/lib/format";
+import { formatTableLabel } from "@/lib/order-display";
 import {
   ACTIVE_ORDER_STATUSES,
   ORDER_STATUS_BAR_CLASSES,
@@ -238,15 +239,12 @@ export function DashboardView({ initialDashboard }: DashboardViewProps) {
                     key={order.id}
                     className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0 sm:flex-nowrap"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-sm font-bold text-foreground">
-                      {formatOrderNumber(order.number)}
+                    <span className="flex h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-muted px-2.5 text-xs font-bold text-foreground sm:text-sm">
+                      {formatTableLabel(order.tableNumber)}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">
-                        {order.customerName ||
-                          (order.tableNumber
-                            ? `Mesa ${order.tableNumber}`
-                            : "Sem identificação")}
+                        {order.customerName || "Sem identificação"}
                       </p>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
                         {order.items.reduce((sum, item) => sum + item.quantity, 0)}{" "}

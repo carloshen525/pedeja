@@ -15,7 +15,6 @@ import {
   ShoppingBag,
   StickyNote,
   UserRound,
-  UtensilsCrossed,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EditOrderDialog } from "@/components/orders/edit-order-dialog";
@@ -23,7 +22,11 @@ import { NoteDialog } from "@/components/orders/note-dialog";
 import { OrderItemRow } from "@/components/orders/order-item-row";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { Button } from "@/components/ui/button";
-import { formatCurrency, formatOrderNumber, formatTime } from "@/lib/format";
+import { formatCurrency, formatTime } from "@/lib/format";
+import {
+  formatTableLabel,
+  tableReferenceSuffix,
+} from "@/lib/order-display";
 import {
   NEXT_ORDER_STATUS,
   ORDER_FLOW,
@@ -99,7 +102,7 @@ export function OrderDetail({
       const updated = await ordersService.updateStatus(order.id, nextStatus);
       onOrderUpdated(updated);
       toast.success(
-        `Comanda ${formatOrderNumber(order.number)} atualizada para "${ORDER_STATUS_LABELS[nextStatus]}".`,
+        `Comanda${tableReferenceSuffix(order.tableNumber)} atualizada para "${ORDER_STATUS_LABELS[nextStatus]}".`,
       );
     } catch (error) {
       toast.error(
@@ -153,9 +156,8 @@ export function OrderDetail({
     }
   }
 
-  const primaryIdentity =
-    order.customerName || (order.tableNumber ? `Mesa ${order.tableNumber}` : "Sem identificação");
-  const showSeparateTable = Boolean(order.customerName && order.tableNumber);
+  const tableLabel = formatTableLabel(order.tableNumber);
+  const customerLabel = order.customerName || "Sem identificação";
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-soft">
@@ -175,21 +177,15 @@ export function OrderDetail({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-2xl font-bold leading-none tracking-tight">
-                  {formatOrderNumber(order.number)}
+                  {tableLabel}
                 </h3>
                 <OrderStatusBadge status={order.status} />
               </div>
               <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                   <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
-                  {primaryIdentity}
+                  {customerLabel}
                 </span>
-                {showSeparateTable && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <UtensilsCrossed className="h-3.5 w-3.5" />
-                    Mesa {order.tableNumber}
-                  </span>
-                )}
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5" />
                   Aberta às {formatTime(order.createdAt)}

@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatOrderNumber } from "@/lib/format";
+import { formatTableLabel } from "@/lib/order-display";
 import { ApiClientError } from "@/services/api-client";
 import { ordersService } from "@/services/orders.service";
 import type { OrderDTO } from "@/types/order";
@@ -91,10 +91,10 @@ export function EditOrderDialog({
           <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Pencil className="h-5 w-5" />
           </div>
-          <DialogTitle>Editar comanda {formatOrderNumber(order.number)}</DialogTitle>
+          <DialogTitle>Editar comanda</DialogTitle>
           <DialogDescription>
-            Atualize o nome do cliente ou a mesa. Deixe em branco para remover a
-            identificação.
+            Comanda atual: {formatTableLabel(order.tableNumber)}. Atualize o nome
+            do cliente ou a mesa; deixe em branco para remover a identificação.
           </DialogDescription>
         </DialogHeader>
 

@@ -54,6 +54,7 @@ import {
   formatDateTime,
   formatNumber,
 } from "@/lib/format";
+import { formatTableLabel } from "@/lib/order-display";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import { adminService } from "@/services/admin.service";
@@ -460,8 +461,8 @@ export function CompanyDetailView({ companyId }: CompanyDetailViewProps) {
               <div className="divide-y">
                 {company.recentOrders.map((order) => (
                   <div key={order.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <span className="flex h-9 min-w-9 items-center justify-center rounded-lg bg-muted px-2 text-xs font-bold">
-                      #{String(order.number).padStart(3, "0")}
+                    <span className="flex h-9 min-w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-muted px-2 text-xs font-bold">
+                      {formatTableLabel(order.tableNumber)}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">

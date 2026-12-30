@@ -14,7 +14,8 @@ import { ProductImage } from "@/components/products/product-image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRealtime } from "@/hooks/use-realtime";
-import { formatCurrency, formatOrderNumber, formatTime } from "@/lib/format";
+import { formatCurrency, formatTime } from "@/lib/format";
+import { formatTableLabel } from "@/lib/order-display";
 import { cn } from "@/lib/utils";
 import type { OrderDTO } from "@/types/order";
 
@@ -217,19 +218,13 @@ export function CashierView() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-2xl font-bold tracking-tight">
-                        {formatOrderNumber(order.number)}
+                        {formatTableLabel(order.tableNumber)}
                       </span>
                       <OrderStatusBadge status={order.status} />
                     </div>
                     <p className="mt-1.5 truncate text-xs text-muted-foreground">
-                      {order.customerName ||
-                        (order.tableNumber
-                          ? `Mesa ${order.tableNumber}`
-                          : "Sem identificação")}
-                      {order.customerName && order.tableNumber
-                        ? ` · Mesa ${order.tableNumber}`
-                        : ""}{" "}
-                      · Aberta às {formatTime(order.createdAt)}
+                      {order.customerName || "Sem identificação"} · Aberta às{" "}
+                      {formatTime(order.createdAt)}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-lg border bg-background px-2.5 py-1 text-xs font-bold text-muted-foreground">

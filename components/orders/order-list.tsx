@@ -3,7 +3,8 @@
 import { ClipboardList, Plus } from "lucide-react";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { Button } from "@/components/ui/button";
-import { formatCurrency, formatOrderNumber, formatTime } from "@/lib/format";
+import { formatCurrency, formatTime } from "@/lib/format";
+import { formatTableLabel } from "@/lib/order-display";
 import { cn } from "@/lib/utils";
 import type { OrderDTO } from "@/types/order";
 
@@ -82,13 +83,13 @@ export function OrderList({
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "flex h-10 min-w-10 items-center justify-center rounded-xl px-2 text-sm font-bold tracking-tight transition-colors",
+                        "flex h-10 min-w-10 items-center justify-center rounded-xl px-3 text-sm font-bold tracking-tight transition-colors",
                         selected
                           ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25"
                           : "bg-background text-foreground shadow-sm ring-1 ring-border",
                       )}
                     >
-                      {formatOrderNumber(order.number)}
+                      {formatTableLabel(order.tableNumber)}
                     </span>
                     <OrderStatusBadge status={order.status} />
                   </div>
@@ -96,17 +97,11 @@ export function OrderList({
                   <div className="mt-2.5 flex items-end justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold leading-tight">
-                        {order.customerName ||
-                          (order.tableNumber
-                            ? `Mesa ${order.tableNumber}`
-                            : "Sem identificação")}
+                        {order.customerName || "Sem identificação"}
                       </p>
                       <p className="mt-1 truncate text-[11px] text-muted-foreground">
                         {itemCount} {itemCount === 1 ? "item" : "itens"} ·{" "}
                         {formatTime(order.createdAt)}
-                        {order.customerName && order.tableNumber
-                          ? ` · Mesa ${order.tableNumber}`
-                          : ""}
                       </p>
                     </div>
                     <span className="shrink-0 text-sm font-bold text-foreground">

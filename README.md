@@ -30,7 +30,7 @@ Plataforma **SaaS multiempresa** de comandas em tempo real para padarias, lancho
 - **Entrar como empresa**: o master acessa temporariamente o ambiente de qualquer cliente para suporte, sem pedir senha, com aviso visual, botão de retorno ao painel e registro em auditoria.
 - **Planos e assinaturas**: planos com valor mensal, limites de usuários e produtos e recursos; assinatura com status, início e vencimento; bloqueio automático por status ou vencimento.
 - **Dashboard em tempo real**: comandas abertas, comandas fechadas hoje, valor vendido hoje, pedidos em preparo e pedidos finalizados.
-- **Comandas (salão)**: número automático, cliente e mesa opcionais, status, data/hora, atendente responsável, itens com quantidade, observação, valor unitário e total.
+- **Comandas (salão)**: mesa em destaque no lugar do antigo número visível (o número sequencial permanece apenas como controle interno), cliente e mesa opcionais, status, data/hora, atendente responsável, itens com quantidade, observação, valor unitário e total.
 - **Lançamento rápido**: um clique/toque no produto adiciona o item imediatamente; cliques repetidos incrementam a quantidade; é possível alterar quantidade, remover itens e editar observações.
 - **Fluxo controlado**: `Aberta → Em preparo → Pronta → Entregue → Fechada`, com validação de transições no servidor.
 - **Cozinha**: tela dedicada que exibe somente pedidos em preparo, com número, itens, quantidades, observações e horário. O botão **Pedido pronto** remove o cartão automaticamente de todas as telas da cozinha.
@@ -198,7 +198,7 @@ Além dos quatro perfis de empresa, existe o perfil **SUPER_ADMIN (Master)**, qu
 
 ### Regras de negócio
 
-- A comanda nasce **Aberta** com número sequencial automático e atendente responsável.
+- A comanda nasce **Aberta** com registro sequencial interno e atendente responsável; nas telas operacionais (salão, cozinha, caixa, dashboard e detalhes) a **mesa** ocupa o lugar de destaque, sem exibir a contagem `#001`.
 - Itens guardam uma “foto” do nome e do preço do produto no momento do lançamento; alterações futuras no cadastro não mudam comandas já lançadas.
 - O mesmo produto com a mesma observação incrementa a quantidade da linha existente; observações diferentes geram linhas separadas.
 - Não é permitido enviar comanda vazia para preparo nem fechar comanda sem itens.

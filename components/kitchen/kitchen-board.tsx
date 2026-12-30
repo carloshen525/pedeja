@@ -9,7 +9,6 @@ import {
   Loader2,
   StickyNote,
   UserRound,
-  UtensilsCrossed,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageContainer, PageHeader } from "@/components/layout/page";
@@ -17,11 +16,11 @@ import { ProductImage } from "@/components/products/product-image";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { useRealtime } from "@/hooks/use-realtime";
+import { formatElapsed, formatTime } from "@/lib/format";
 import {
-  formatElapsed,
-  formatOrderNumber,
-  formatTime,
-} from "@/lib/format";
+  formatTableValue,
+  tableReferenceSuffix,
+} from "@/lib/order-display";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import { ordersService } from "@/services/orders.service";
@@ -61,7 +60,7 @@ export function KitchenBoard() {
     try {
       const updated = await ordersService.updateStatus(order.id, "READY");
       applyOrder(updated);
-      toast.success(`Comanda ${formatOrderNumber(order.number)} está pronta!`, {
+      toast.success(`Pedido${tableReferenceSuffix(order.tableNumber)} está pronto!`, {
         description: "O pedido saiu da tela da cozinha e foi avisado no salão.",
       });
     } catch (error) {
@@ -125,12 +124,17 @@ export function KitchenBoard() {
                 className="flex flex-col overflow-hidden rounded-3xl border-2 border-amber-500/25 bg-card shadow-soft transition-shadow hover:shadow-md animate-fade-up"
               >
                 <header className="flex items-start justify-between gap-3 border-b border-amber-500/20 bg-amber-500/[0.07] px-5 py-4">
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-400">
-                      Comanda
+                      {order.tableNumber?.trim() ? "Mesa" : "Identificação"}
                     </p>
-                    <p className="mt-1 text-4xl font-black leading-none tracking-tight">
-                      {formatOrderNumber(order.number)}
+                    <p
+                      className={cn(
+                        "mt-1 font-black leading-none tracking-tight break-words",
+                        order.tableNumber?.trim() ? "text-4xl" : "text-3xl",
+                      )}
+                    >
+                      {formatTableValue(order.tableNumber)}
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-1.5 text-right">
@@ -158,20 +162,12 @@ export function KitchenBoard() {
                   </div>
                 </header>
 
-                {(order.customerName || order.tableNumber) && (
+                {order.customerName && (
                   <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
-                    {order.customerName && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-semibold">
-                        <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
-                        {order.customerName}
-                      </span>
-                    )}
-                    {order.tableNumber && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-semibold">
-                        <UtensilsCrossed className="h-3.5 w-3.5 text-muted-foreground" />
-                        Mesa {order.tableNumber}
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-semibold">
+                      <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
+                      {order.customerName}
+                    </span>
                   </div>
                 )}
 
