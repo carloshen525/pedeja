@@ -1,6 +1,9 @@
 #!/bin/sh
 set -e
 
+echo "[entrypoint] Verificando migrações com falha anterior..."
+node prisma/repair-migrations.mjs
+
 echo "[entrypoint] Aplicando migrações do banco de dados..."
 ./node_modules/.bin/prisma migrate deploy
 
