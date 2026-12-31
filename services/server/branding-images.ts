@@ -15,7 +15,7 @@ const ALLOWED_FORMATS = new Set(["jpeg", "png", "webp"]);
 const MAX_LOGO_DIMENSION = 600;
 const MAX_INPUT_PIXELS = 40_000_000;
 
-export type BrandingFolder = "companies" | "platform";
+export type BrandingFolder = "companies" | "platform" | "menu";
 
 export interface StoredBrandingImage {
   imageUrl: string;
@@ -27,6 +27,7 @@ type SharpMetadata = Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
 export async function saveBrandingImage(
   file: File,
   folder: BrandingFolder,
+  maxDimension: number = MAX_LOGO_DIMENSION,
 ): Promise<StoredBrandingImage> {
   if (!file || file.size <= 0) {
     throw new ApiError(
@@ -98,8 +99,8 @@ export async function saveBrandingImage(
     await sharp(buffer, sharpOptions)
       .rotate()
       .resize({
-        width: MAX_LOGO_DIMENSION,
-        height: MAX_LOGO_DIMENSION,
+        width: maxDimension,
+        height: maxDimension,
         fit: "inside",
         withoutEnlargement: true,
       })
@@ -122,7 +123,7 @@ export async function deleteBrandingImageFiles(
   imageUrl: string | null | undefined,
 ): Promise<void> {
   if (!imageUrl) return;
-  const match = /^\/uploads\/(companies|platform)\/([A-Za-z0-9-]+\.webp)$/.exec(
+  const match = /^\/uploads\/(companies|platform|menu)\/([A-Za-z0-9-]+\.webp)$/.exec(
     imageUrl,
   );
   if (!match) return;

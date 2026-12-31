@@ -121,29 +121,34 @@ const DEFAULT_CATEGORIES = [
 const DEFAULT_PRODUCTS: Array<{
   name: string;
   code: string;
+  description: string;
   price: number;
   category: string;
+  isFeatured?: boolean;
+  isPromo?: boolean;
+  isBestSeller?: boolean;
+  isNew?: boolean;
 }> = [
-  { name: "X-Burger", code: "L001", price: 24.9, category: "Lanches" },
-  { name: "X-Salada", code: "L002", price: 27.9, category: "Lanches" },
-  { name: "X-Bacon", code: "L003", price: 31.9, category: "Lanches" },
-  { name: "Misto Quente", code: "L004", price: 14.9, category: "Lanches" },
-  { name: "Coxinha de Frango", code: "S001", price: 9.5, category: "Salgados" },
-  { name: "Pastel de Carne", code: "S002", price: 12.0, category: "Salgados" },
-  { name: "Empada de Palmito", code: "S003", price: 9.0, category: "Salgados" },
-  { name: "Kibe Assado", code: "S004", price: 8.5, category: "Salgados" },
-  { name: "Café Expresso", code: "B001", price: 6.0, category: "Bebidas" },
-  { name: "Café com Leite", code: "B002", price: 8.5, category: "Bebidas" },
-  { name: "Refrigerante Lata", code: "B003", price: 7.0, category: "Bebidas" },
-  { name: "Suco de Laranja", code: "B004", price: 11.9, category: "Bebidas" },
-  { name: "Água Mineral", code: "B005", price: 4.0, category: "Bebidas" },
-  { name: "Bolo de Pote", code: "D001", price: 12.9, category: "Doces" },
-  { name: "Brigadeiro Gourmet", code: "D002", price: 5.5, category: "Doces" },
-  { name: "Pudim em Fatia", code: "D003", price: 10.9, category: "Doces" },
-  { name: "Pão Francês", code: "P001", price: 1.2, category: "Padaria" },
-  { name: "Pão de Queijo", code: "P002", price: 6.5, category: "Padaria" },
-  { name: "Croissant de Presunto e Queijo", code: "P003", price: 13.9, category: "Padaria" },
-  { name: "Combo Café da Manhã", code: "O001", price: 22.9, category: "Outros" },
+  { name: "X-Burger", code: "L001", description: "Pão, hambúrguer artesanal 180g, queijo cheddar, alface, tomate e molho da casa.", price: 24.9, category: "Lanches", isFeatured: true, isBestSeller: true },
+  { name: "X-Salada", code: "L002", description: "Hambúrguer artesanal, queijo, alface, tomate, cebola roxa e maionese verde.", price: 27.9, category: "Lanches" },
+  { name: "X-Bacon", code: "L003", description: "Hambúrguer artesanal, cheddar duplo, bacon crocante e molho barbecue.", price: 31.9, category: "Lanches", isPromo: true },
+  { name: "Misto Quente", code: "L004", description: "Pão de forma na chapa com presunto e queijo derretido.", price: 14.9, category: "Lanches" },
+  { name: "Coxinha de Frango", code: "S001", description: "Massa leve recheada com frango desfiado e catupiry, empanada e crocante.", price: 9.5, category: "Salgados", isBestSeller: true },
+  { name: "Pastel de Carne", code: "S002", description: "Pastel crocante recheado com carne moída temperada e azeitona.", price: 12.0, category: "Salgados" },
+  { name: "Empada de Palmito", code: "S003", description: "Massa podre que derrete na boca com recheio cremoso de palmito.", price: 9.0, category: "Salgados" },
+  { name: "Kibe Assado", code: "S004", description: "Kibe assado no forno, recheado com carne temperada e hortelã.", price: 8.5, category: "Salgados" },
+  { name: "Café Expresso", code: "B001", description: "Café especial espresso, encorpado e aromático, torra média.", price: 6.0, category: "Bebidas" },
+  { name: "Café com Leite", code: "B002", description: "Café expresso com leite vaporizado e crema cremosa.", price: 8.5, category: "Bebidas" },
+  { name: "Refrigerante Lata", code: "B003", description: "Lata 350 ml bem gelada. Consulte os sabores disponíveis.", price: 7.0, category: "Bebidas" },
+  { name: "Suco de Laranja", code: "B004", description: "Suco natural de laranja espremido na hora, 400 ml.", price: 11.9, category: "Bebidas", isFeatured: true },
+  { name: "Água Mineral", code: "B005", description: "Água mineral sem gás 500 ml, gelada.", price: 4.0, category: "Bebidas" },
+  { name: "Bolo de Pote", code: "D001", description: "Bolo fofinho em camadas com recheio cremoso, pote de 250 g.", price: 12.9, category: "Doces", isNew: true },
+  { name: "Brigadeiro Gourmet", code: "D002", description: "Brigadeiro artesanal feito com chocolate nobre e granulado belga.", price: 5.5, category: "Doces" },
+  { name: "Pudim em Fatia", code: "D003", description: "Pudim de leite condensado cremoso com calda de caramelo.", price: 10.9, category: "Doces" },
+  { name: "Pão Francês", code: "P001", description: "Pão francês fresquinho, casquinha crocante e miolo macio (unidade).", price: 1.2, category: "Padaria" },
+  { name: "Pão de Queijo", code: "P002", description: "Pão de queijo mineiro assado, crocante por fora e elástico por dentro (unidade).", price: 6.5, category: "Padaria", isBestSeller: true },
+  { name: "Croissant de Presunto e Queijo", code: "P003", description: "Croissant folhado recheado com presunto e queijo muçarela.", price: 13.9, category: "Padaria", isNew: true },
+  { name: "Combo Café da Manhã", code: "O001", description: "Café com leite, pão na chapa com manteiga e um pão de queijo.", price: 22.9, category: "Outros", isFeatured: true, isPromo: true },
 ];
 
 async function seedPlans() {
@@ -314,6 +319,47 @@ async function seedUsers() {
   return created;
 }
 
+async function seedMenuAndMarketing() {
+  let menuCreated = false;
+  let marketingCreated = false;
+
+  const menu = await prisma.menuConfig.findUnique({
+    where: { companyId: DEFAULT_COMPANY_ID },
+    select: { id: true },
+  });
+  if (!menu) {
+    await prisma.menuConfig.create({
+      data: {
+        companyId: DEFAULT_COMPANY_ID,
+        slug: "meu-estabelecimento",
+        description:
+          "Lanches artesanais, cafés especiais e pães fresquinhos feitos com carinho para o seu dia.",
+        whatsapp: "5511999999999",
+        address: "Rua Principal, 100 — Centro",
+        openingHours: "Segunda a sexta: 08h às 20h\nSábado: 08h às 14h\nDomingo: fechado",
+        primaryColor: "#f97316",
+        secondaryColor: "#f59e0b",
+        socialLinks: { instagram: "", facebook: "", tiktok: "" },
+        active: true,
+      },
+    });
+    menuCreated = true;
+  }
+
+  const marketing = await prisma.marketingConfig.findUnique({
+    where: { companyId: DEFAULT_COMPANY_ID },
+    select: { id: true },
+  });
+  if (!marketing) {
+    await prisma.marketingConfig.create({
+      data: { companyId: DEFAULT_COMPANY_ID, requireConsent: true },
+    });
+    marketingCreated = true;
+  }
+
+  return { menuCreated, marketingCreated };
+}
+
 async function seedCatalog() {
   const categories = new Map<string, string>();
 
@@ -355,10 +401,15 @@ async function seedCatalog() {
       data: {
         name: product.name,
         code: product.code,
+        description: product.description,
         price: new Prisma.Decimal(product.price.toFixed(2)),
         categoryId,
         companyId: DEFAULT_COMPANY_ID,
         active: true,
+        isFeatured: product.isFeatured ?? false,
+        isPromo: product.isPromo ?? false,
+        isBestSeller: product.isBestSeller ?? false,
+        isNew: product.isNew ?? false,
       },
     });
     productsCreated += 1;
@@ -374,9 +425,10 @@ async function main() {
   const masterCreated = await seedMasterUser();
   const usersCreated = await seedUsers();
   const catalog = await seedCatalog();
+  const menu = await seedMenuAndMarketing();
 
   console.log(
-    `[seed] Planos criados: ${plansCreated} | Empresa padrão criada: ${companyCreated ? "sim" : "não"} | Master criado: ${masterCreated ? "sim" : "não"} | Configurações criadas: ${platformSettingsCreated ? "sim" : "não"} | Usuários criados: ${usersCreated} | Categorias garantidas: ${catalog.categories} | Produtos criados: ${catalog.products}`,
+    `[seed] Planos criados: ${plansCreated} | Empresa padrão criada: ${companyCreated ? "sim" : "não"} | Master criado: ${masterCreated ? "sim" : "não"} | Configurações criadas: ${platformSettingsCreated ? "sim" : "não"} | Usuários criados: ${usersCreated} | Categorias garantidas: ${catalog.categories} | Produtos criados: ${catalog.products} | Cardápio criado: ${menu.menuCreated ? "sim" : "não"} | Marketing criado: ${menu.marketingCreated ? "sim" : "não"}`,
   );
 }
 

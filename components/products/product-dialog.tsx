@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { ApiClientError } from "@/services/api-client";
 import { productsService } from "@/services/products.service";
 import type { CategoryDTO, ProductDTO } from "@/types/product";
@@ -45,9 +46,14 @@ export function ProductDialog({
 }: ProductDialogProps) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [active, setActive] = useState(true);
+  const [isFeatured, setIsFeatured] = useState(false);
+  const [isPromo, setIsPromo] = useState(false);
+  const [isBestSeller, setIsBestSeller] = useState(false);
+  const [isNew, setIsNew] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -66,15 +72,25 @@ export function ProductDialog({
     if (product) {
       setName(product.name);
       setCode(product.code);
+      setDescription(product.description ?? "");
       setPrice(product.price.toFixed(2));
       setCategoryId(product.categoryId);
       setActive(product.active);
+      setIsFeatured(product.isFeatured);
+      setIsPromo(product.isPromo);
+      setIsBestSeller(product.isBestSeller);
+      setIsNew(product.isNew);
     } else {
       setName("");
       setCode("");
+      setDescription("");
       setPrice("");
       setCategoryId(defaultCategoryId);
       setActive(true);
+      setIsFeatured(false);
+      setIsPromo(false);
+      setIsBestSeller(false);
+      setIsNew(false);
     }
   }, [open, product, defaultCategoryId]);
 
@@ -131,9 +147,14 @@ export function ProductDialog({
       const payload = {
         name: trimmedName,
         code: trimmedCode,
+        description: description.trim() || null,
         price: Math.round(parsedPrice * 100) / 100,
         categoryId,
         active,
+        isFeatured,
+        isPromo,
+        isBestSeller,
+        isNew,
       };
       const saved = product
         ? await productsService.update(
@@ -222,6 +243,28 @@ export function ProductDialog({
             />
           </div>
 
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="product-description">Descrição</Label>
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {description.length}/300
+              </span>
+            </div>
+            <Textarea
+              id="product-description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value.slice(0, 300))}
+              placeholder="Descreva os ingredientes e diferenciais para o cardápio digital..."
+              maxLength={300}
+              rows={3}
+              disabled={submitting}
+              className="resize-none"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Aparece no cardápio digital do cliente.
+            </p>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="product-code">Código</Label>
@@ -301,6 +344,54 @@ export function ProductDialog({
               onCheckedChange={setActive}
               disabled={submitting}
             />
+          </div>
+
+          <div className="rounded-xl border bg-muted/30 p-3.5">
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+              Destaques no cardápio digital
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              {[
+                {
+                  id: "product-featured",
+                  label: "Destaque",
+                  checked: isFeatured,
+                  onChange: setIsFeatured,
+                },
+                {
+                  id: "product-promo",
+                  label: "Promoção",
+                  checked: isPromo,
+                  onChange: setIsPromo,
+                },
+                {
+                  id: "product-bestseller",
+                  label: "Mais vendido",
+                  checked: isBestSeller,
+                  onChange: setIsBestSeller,
+                },
+                {
+                  id: "product-new",
+                  label: "Novidade",
+                  checked: isNew,
+                  onChange: setIsNew,
+                },
+              ].map((flag) => (
+                <label
+                  key={flag.id}
+                  htmlFor={flag.id}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border bg-background px-2.5 py-2 text-xs font-semibold"
+                >
+                  {flag.label}
+                  <Switch
+                    id={flag.id}
+                    checked={flag.checked}
+                    onCheckedChange={flag.onChange}
+                    disabled={submitting}
+                  />
+                </label>
+              ))}
+            </div>
           </div>
             </div>
           </div>

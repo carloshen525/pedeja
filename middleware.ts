@@ -20,6 +20,9 @@ export async function middleware(request: NextRequest) {
 
   const isAdminApi = pathname.startsWith("/api/admin/");
   const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isPublicMenuPage = pathname === "/cardapio" || pathname.startsWith("/cardapio/");
+  const isPublicMenuEvents =
+    pathname.startsWith("/api/cardapio/") && pathname.endsWith("/events");
 
   if (isAdminApi) {
     if (PUBLIC_API_PATHS.has(pathname)) {
@@ -67,8 +70,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  if (isPublicMenuPage) {
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith("/api")) {
-    if (PUBLIC_API_PATHS.has(pathname)) {
+    if (PUBLIC_API_PATHS.has(pathname) || isPublicMenuEvents) {
       return NextResponse.next();
     }
 

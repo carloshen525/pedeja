@@ -12,6 +12,7 @@ import {
   type StoredBrandingImage,
 } from "@/services/server/branding-images";
 import { logAudit, getRecentAuditLogs, type AuditActor } from "@/services/server/audit";
+import { generateUniqueSlug } from "@/services/server/menu";
 import { disconnectCompany } from "@/lib/socket-server";
 import type {
   AdminCompanyDTO,
@@ -225,6 +226,7 @@ export async function createCompany(
   }
 
   const passwordHash = await hashPassword(input.adminPassword);
+  const menuSlug = await generateUniqueSlug(input.name);
 
   try {
     const company = await prisma.$transaction(async (tx) => {
@@ -254,6 +256,21 @@ export async function createCompany(
           active: true,
           companyId: created.id,
         },
+      });
+
+      await tx.menuConfig.create({
+        data: {
+          companyId: created.id,
+          slug: menuSlug,
+          description: null,
+          primaryColor: "#f97316",
+          secondaryColor: "#f59e0b",
+          active: true,
+        },
+      });
+
+      await tx.marketingConfig.create({
+        data: { companyId: created.id, requireConsent: true },
       });
 
       return tx.company.findUniqueOrThrow({

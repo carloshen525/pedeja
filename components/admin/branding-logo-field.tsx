@@ -19,6 +19,7 @@ interface BrandingLogoFieldProps {
   existingLogoUrl: string | null;
   removeExisting: boolean;
   disabled?: boolean;
+  variant?: "logo" | "banner";
   onFileChange: (file: File | null) => void;
   onRestoreExisting: () => void;
   onRemoveImage: () => void;
@@ -47,6 +48,7 @@ export function BrandingLogoField({
   existingLogoUrl,
   removeExisting,
   disabled = false,
+  variant = "logo",
   onFileChange,
   onRestoreExisting,
   onRemoveImage,
@@ -130,14 +132,28 @@ export function BrandingLogoField({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewSrc}
-              alt="Pré-visualização do logo"
-              className="h-28 w-28 rounded-2xl border bg-background object-contain shadow-sm animate-fade-in"
+              alt={variant === "banner" ? "Pré-visualização do banner" : "Pré-visualização do logo"}
+              className={cn(
+                "border bg-background shadow-sm animate-fade-in",
+                variant === "banner"
+                  ? "h-28 w-full max-w-sm rounded-xl object-cover"
+                  : "h-28 w-28 rounded-2xl object-contain",
+              )}
               draggable={false}
             />
           ) : (
-            <div className="flex h-28 w-28 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-background text-muted-foreground">
+            <div
+              className={cn(
+                "flex flex-col items-center justify-center gap-1.5 border bg-background text-muted-foreground",
+                variant === "banner"
+                  ? "h-28 w-full max-w-sm rounded-xl"
+                  : "h-28 w-28 rounded-2xl",
+              )}
+            >
               <Building2 className="h-7 w-7" />
-              <span className="text-[10px] font-semibold">Sem logo</span>
+              <span className="text-[10px] font-semibold">
+                {variant === "banner" ? "Sem banner" : "Sem logo"}
+              </span>
             </div>
           )}
         </div>

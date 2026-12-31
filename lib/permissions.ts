@@ -41,6 +41,8 @@ export type NavIcon =
   | "ChefHat"
   | "Wallet"
   | "Package"
+  | "Store"
+  | "Megaphone"
   | "BarChart3"
   | "Users";
 
@@ -86,6 +88,20 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Produtos",
     description: "Catálogo e categorias",
     icon: "Package",
+    roles: ["ADMIN"],
+  },
+  {
+    href: "/cardapio",
+    label: "Cardápio Digital",
+    description: "Link público, visual e QR Code",
+    icon: "Store",
+    roles: ["ADMIN"],
+  },
+  {
+    href: "/marketing",
+    label: "Marketing",
+    description: "Pixel, GA4, GTM e LGPD",
+    icon: "Megaphone",
     roles: ["ADMIN"],
   },
   {

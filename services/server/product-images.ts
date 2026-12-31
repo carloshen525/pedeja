@@ -199,7 +199,7 @@ export function resolveStoredUploadPath(segments: string[]): string | null {
   if (
     Array.isArray(segments) &&
     segments.length === 2 &&
-    (segments[0] === "companies" || segments[0] === "platform")
+    (segments[0] === "companies" || segments[0] === "platform" || segments[0] === "menu")
   ) {
     const fileName = segments[1];
     if (!STORED_FILE_PATTERN.test(fileName)) return null;

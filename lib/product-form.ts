@@ -36,6 +36,9 @@ export async function parseProductFormData(
   const code = formData.get("code");
   if (typeof code === "string") data.code = code;
 
+  const description = formData.get("description");
+  if (typeof description === "string") data.description = description;
+
   const price = formData.get("price");
   if (typeof price === "string" && price.trim() !== "") data.price = price;
 
@@ -44,6 +47,11 @@ export async function parseProductFormData(
 
   const active = parseBooleanField(formData.get("active"));
   if (active !== undefined) data.active = active;
+
+  for (const flag of ["isFeatured", "isPromo", "isBestSeller", "isNew"] as const) {
+    const value = parseBooleanField(formData.get(flag));
+    if (value !== undefined) data[flag] = value;
+  }
 
   const removeImage = parseBooleanField(formData.get("removeImage")) === true;
 

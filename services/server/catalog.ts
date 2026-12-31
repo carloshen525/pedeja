@@ -110,10 +110,15 @@ export async function createProduct(
       data: {
         name: input.name,
         code: input.code,
+        description: input.description ?? null,
         price: new Prisma.Decimal(input.price.toFixed(2)),
         categoryId: input.categoryId,
         companyId,
         active: input.active,
+        isFeatured: input.isFeatured ?? false,
+        isPromo: input.isPromo ?? false,
+        isBestSeller: input.isBestSeller ?? false,
+        isNew: input.isNew ?? false,
         imageUrl: storedImage?.imageUrl ?? null,
       },
       include: productInclude,
@@ -177,9 +182,14 @@ export async function updateProduct(
   const data: Prisma.ProductUncheckedUpdateInput = {};
   if (input.name !== undefined) data.name = input.name;
   if (input.code !== undefined) data.code = input.code;
+  if (input.description !== undefined) data.description = input.description;
   if (input.price !== undefined) data.price = new Prisma.Decimal(input.price.toFixed(2));
   if (input.categoryId !== undefined) data.categoryId = input.categoryId;
   if (input.active !== undefined) data.active = input.active;
+  if (input.isFeatured !== undefined) data.isFeatured = input.isFeatured;
+  if (input.isPromo !== undefined) data.isPromo = input.isPromo;
+  if (input.isBestSeller !== undefined) data.isBestSeller = input.isBestSeller;
+  if (input.isNew !== undefined) data.isNew = input.isNew;
   if (storedImage) {
     data.imageUrl = storedImage.imageUrl;
   } else if (input.removeImage) {

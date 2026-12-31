@@ -20,6 +20,16 @@ Plataforma **SaaS multiempresa** de comandas em tempo real para padarias, lancho
 | --- | --- |
 | ![Empresas](docs/screenshots/admin-empresas.png) | ![Impersonação](docs/screenshots/admin-impersonacao.png) |
 
+### Cardápio Digital e Marketing
+
+| Cardápio Digital (mobile) | Detalhe do produto |
+| --- | --- |
+| ![Cardápio Digital](docs/screenshots/cardapio-digital.png) | ![Produto no cardápio](docs/screenshots/cardapio-produto.png) |
+
+| Administração do Cardápio Digital | Marketing e Analytics |
+| --- | --- |
+| ![Configuração do cardápio](docs/screenshots/admin-cardapio.png) | ![Marketing e Analytics](docs/screenshots/admin-marketing.png) |
+
 ![Tela de login no tema escuro](docs/screenshots/tema-escuro.png)
 
 ## Funcionalidades
@@ -29,6 +39,8 @@ Plataforma **SaaS multiempresa** de comandas em tempo real para padarias, lancho
 - **SaaS multiempresa**: todos os dados operacionais (usuários, categorias, produtos, comandas, itens, clientes e configurações) são vinculados a uma empresa; a Empresa A nunca acessa dados da Empresa B.
 - **Entrar como empresa**: o master acessa temporariamente o ambiente de qualquer cliente para suporte, sem pedir senha, com aviso visual, botão de retorno ao painel e registro em auditoria.
 - **Planos e assinaturas**: planos com valor mensal, limites de usuários e produtos e recursos; assinatura com status, início e vencimento; bloqueio automático por status ou vencimento.
+- **Cardápio Digital público**: link exclusivo por empresa em `/cardapio/{slug}`, sem login, usando os mesmos produtos e categorias do sistema, com destaques, busca em tempo real, produtos indisponíveis, WhatsApp, QR Code (PNG/SVG/impressão) e SEO/Open Graph.
+- **Marketing e Analytics por empresa**: Meta Pixel, Meta Conversions API (CAPI), Google Tag Manager, GA4, Google Ads (preparado), Microsoft Clarity, TikTok Pixel e LinkedIn Insight Tag (preparados), consentimento LGPD e teste de integração — tudo isolado por empresa.
 - **Dashboard em tempo real**: comandas abertas, comandas fechadas hoje, valor vendido hoje, pedidos em preparo e pedidos finalizados.
 - **Comandas (salão)**: mesa em destaque no lugar do antigo número visível (o número sequencial permanece apenas como controle interno), cliente e mesa opcionais, status, data/hora, atendente responsável, itens com quantidade, observação, valor unitário e total.
 - **Lançamento rápido**: um clique/toque no produto adiciona o item imediatamente; cliques repetidos incrementam a quantidade; é possível alterar quantidade, remover itens e editar observações.
@@ -256,6 +268,71 @@ As configurações da plataforma (`platform_settings`) guardam nome, logo, cor p
 - **Tempo real isolado**: conexões de empresa entram na sala `company:<id>`; o master entra na sala `admins`. Eventos de comanda/catálogo/usuários são emitidos apenas para a sala da empresa e geram um evento `admin:activity` para o dashboard master. Bloquear uma empresa desconecta todos os sockets da sala dela.
 - **Categorias, produtos, comandas e itens**: serviços como `orders`, `catalog`, `users`, `dashboard` e `reports` recebem o `companyId` da sessão autenticada; nunca confiam em parâmetros enviados pelo cliente.
 
+## Cardápio Digital
+
+Cada empresa possui um endereço público exclusivo, sem necessidade de login:
+
+```text
+https://pedeja.carloscalio.tech/cardapio/{slug}
+```
+
+- O **slug** é único em toda a plataforma, validado no servidor (`letras minúsculas`, `números` e `hífens`, 3 a 60 caracteres). Se já estiver em uso, a API retorna `409 SLUG_IN_USE`; o administrador da empresa pode alterá-lo desde que continue único. Novas empresas recebem automaticamente um slug gerado a partir do nome.
+- **Fonte única de dados**: o cardápio lê os mesmos registros de `products` e `categories` da empresa. Não existe cópia de produtos. A tabela `cardapio_configuracoes` guarda apenas as configurações do cardápio.
+- **Produtos**: exibem imagem (com thumbnail WebP e lazy loading), nome, descrição, preço, categoria e selos. Produtos inativos aparecem com o selo **Indisponível**, imagem em escala de cinza e sem possibilidade de seleção.
+- **Destaques**: os produtos podem ser marcados no cadastro como **Destaque**, **Promoção**, **Mais vendido** e **Novidade**. O cardápio possui uma seção “Destaques da casa” com filtros por tipo.
+- **Busca**: pesquisa em tempo real por nome, com normalização de acentos e maiúsculas.
+- **Categorias**: ordenadas conforme a configuração da empresa (`categoryOrder`); categorias sem produtos não aparecem.
+- **Informações da empresa**: logo, nome, banner, descrição, horário de funcionamento, endereço, WhatsApp e redes sociais (Instagram, Facebook e TikTok), com fallback para o logo cadastrado na empresa.
+- **Layout**: mobile first, cards com imagens grandes, rolagem suave, modal de produto, botão flutuante de WhatsApp e acessibilidade por teclado.
+- **SEO**: URLs amigáveis, `title`, `description`, canonical, Open Graph, Twitter Card, favicon personalizado por empresa e JSON-LD (`Restaurant` + `Menu`). Páginas inativas ou de empresas bloqueadas retornam `noindex`.
+- **Performance**: HTML dinâmico com dados atualizados, imagens WebP com cache imutável (`Cache-Control: public, max-age=31536000, immutable`), miniaturas, lazy loading e scripts de terceiros carregados somente quando configurados e permitidos.
+- **QR Code**: gerado automaticamente pela rota administrativa `/api/menu/qrcode` em PNG (`?format=png`) e SVG (`?format=svg`), com download (`&download=1`) e impressão direta pela tela `/cardapio`. O QR aponta para o link público salvo da empresa.
+
+### Configuração no painel da empresa (`/cardapio`)
+
+Disponível apenas para o perfil **Administrador** da empresa (e para o Super Admin via “Entrar como empresa”):
+
+- Ativar/desativar o cardápio;
+- Slug e link público (com copiar link e abrir cardápio);
+- Logo, banner e favicon (upload com validação e conversão para WebP; o banner é redimensionado até 1600 px);
+- Cor principal e cor secundária (aplicadas como variáveis CSS ao cardápio);
+- Descrição, horário de funcionamento, endereço, WhatsApp e redes sociais;
+- Ordem das categorias (mover para cima/baixo);
+- QR Code com visualização, download PNG/SVG e impressão.
+
+Uploads do cardápio são armazenados em `/uploads/menu/` no mesmo volume persistente das imagens de produtos e logos.
+
+## Marketing e Analytics
+
+Disponível em **`/marketing`** para o Administrador da empresa. Cada empresa possui sua própria linha em `marketing_configs`, e o cardápio público só carrega as integrações da empresa correspondente ao slug acessado.
+
+| Integração | Comportamento |
+| --- | --- |
+| **Meta Pixel** | Quando ativado com Pixel ID válido, carrega o Pixel oficial apenas no cardápio daquela empresa e dispara eventos com `eventID` |
+| **Meta Conversions API (CAPI)** | Quando ativada com Pixel ID + Access Token, envia os mesmos eventos pelo servidor para `graph.facebook.com/{versão}/{pixelId}/events`, com deduplicação por `event_id`. O token nunca é retornado ao navegador nem incluído no HTML público |
+| **Google Tag Manager** | Carrega o container oficial `GTM-XXXXXXX` e envia eventos para o `dataLayer` |
+| **Google Analytics 4** | Carrega `gtag.js` com `G-XXXXXXXXXX`, registra `page_view`, `view_item`, `search`, `contact`, `generate_lead` e `user_engagement` (tempo de permanência) |
+| **Google Ads** | Carrega a tag `AW-...` e expõe a função `trackGoogleAdsConversion` no módulo de analytics, pronta para conversões futuras |
+| **Microsoft Clarity** | Carrega o script oficial com o Project ID configurado |
+| **TikTok Pixel / LinkedIn Insight Tag** | Campos e estrutura modular preparados e salvos por empresa para carregamento em versões futuras |
+| **Consentimento LGPD** | Quando “Solicitar consentimento” está ativo (padrão), nenhum script ou evento é carregado até o visitante clicar em **Aceitar** no banner. Se desativado, as integrações carregam automaticamente |
+
+### Eventos automáticos
+
+| Evento | Quando dispara | Dados enviados |
+| --- | --- | --- |
+| `PageView` | Ao abrir o cardápio (após consentimento, se exigido) | empresa, slug, URL |
+| `ViewContent` | Quando um produto ativo é visualizado (IntersectionObserver) ou aberto | ID, nome, categoria, valor, moeda e empresa |
+| `Search` | Quando o visitante pesquisa por nome (com debounce) | termo pesquisado |
+| `Contact` | Ao clicar em qualquer botão de WhatsApp | origem do clique |
+| `GenerateLead` | Ao clicar em “Pedir/Chamar no WhatsApp” (estrutura pronta para “Fazer pedido” e “Solicitar atendimento”) | origem do lead |
+
+- Os eventos são despachados por um módulo modular (`hooks/use-menu-analytics.ts`): cada integração é inicializada de forma independente e recebe apenas a configuração da empresa do cardápio.
+- O endpoint público `POST /api/cardapio/{slug}/events` recebe os eventos do navegador e só encaminha para a CAPI usando o Pixel ID e o token daquela empresa; se a CAPI estiver desativada, responde `{ sent: false }` sem erro.
+- A tela `/marketing` mostra cards de status (Pixel, CAPI, GTM, GA4, Clarity), última validação, botão **Testar integração** (valida formatos e presença de token, registra `lastValidatedAt` e exibe o resultado por integração), configuração de consentimento e campos das integrações futuras.
+
+> **Preparado para evoluir:** pedidos online, carrinho, QR Code de mesa, autoatendimento, PIX, delivery, impressão automática, fidelidade e cupons podem ser adicionados reutilizando o slug, o cardápio público, os eventos `ViewContent`/`GenerateLead` e os dados de produtos já existentes.
+
 ## Tempo real
 
 O Next.js roda com um servidor HTTP customizado (`server.ts`) que aninha o Next ao Socket.IO no mesmo processo e na mesma porta.
@@ -287,7 +364,8 @@ O Next.js roda com um servidor HTTP customizado (`server.ts`) que aninha o Next 
 │   ├── admin/
 │   │   ├── login/              # Login exclusivo do Painel Master
 │   │   └── (painel)/           # Dashboard, empresas, empresa/[id], usuários, planos, logs e configurações (layout protegido)
-│   ├── api/                    # APIs REST: auth, orders, products, categories, users, dashboard, reports, health, uploads, admin/*
+│   ├── cardapio/[slug]/        # Cardápio Digital público (SEO, Open Graph, JSON-LD, sem login)
+│   ├── api/                    # APIs REST: auth, orders, products, categories, users, dashboard, reports, health, uploads, menu, marketing, cardapio/events, admin/*
 │   ├── uploads/[...path]/      # Servidor das imagens persistidas em UPLOAD_DIR (produtos, empresas e plataforma)
 │   ├── login/                  # Tela de login das empresas
 │   ├── layout.tsx              # Layout raiz, fontes, tema e toaster
@@ -304,21 +382,24 @@ O Next.js roda com um servidor HTTP customizado (`server.ts`) que aninha o Next 
 │   ├── reports/                # Relatórios e gráficos
 │   ├── users/                  # Usuários da empresa, diálogo e badges de perfil
 │   ├── admin/                  # Painel Master: shell, login, dashboard/gráficos, empresas, usuários, planos, logs, configurações, logo
+│   ├── menu/                   # Cardápio Digital público e configuração: cards, modal, consentimento, QR/admin
+│   ├── marketing/              # Tela de Marketing e Analytics
 │   └── providers/              # Sessão, tema, branding dinâmico e tempo real (empresa e admin)
-├── hooks/                      # useRealtime, useAdminRealtime, useSession, usePlatformBranding, useDebouncedValue, useNow
-├── lib/                        # Prisma, auth (empresa + master), sessão JWT, permissões, validações Zod, HTTP, datas, formatos, mappers, empresa/planos
+├── hooks/                      # useRealtime, useAdminRealtime, useSession, usePlatformBranding, useMenuAnalytics, useDebouncedValue, useNow
+├── lib/                        # Prisma, auth (empresa + master), sessão JWT, permissões, validações Zod, HTTP, datas, formatos, mappers, slug, URLs, WhatsApp, menu/marketing
 ├── prisma/
-│   ├── schema.prisma           # Modelos e relacionamentos multiempresa
-│   ├── migrations/             # Migrations versionadas (incluindo backfill SaaS)
-│   └── seed.ts                 # Seed idempotente (planos, empresa padrão, master, usuários e catálogo)
+│   ├── schema.prisma           # Modelos e relacionamentos multiempresa + cardápio + marketing
+│   ├── migrations/             # Migrations versionadas (incluindo backfill SaaS e cardápio/marketing)
+│   └── seed.ts                 # Seed idempotente (planos, empresa padrão, master, usuários, catálogo, cardápio e marketing)
 ├── scripts/
 │   ├── smoke-test.mjs          # Teste de fumaça da operação das empresas
 │   └── admin-smoke-test.mjs    # Teste de fumaça do Painel Master e do isolamento SaaS
 ├── services/
 │   ├── api-client.ts           # Cliente HTTP do navegador
 │   ├── admin.service.ts        # Serviços do Painel Master no cliente
+│   ├── menu.service.ts         # Serviços de cardápio e marketing no cliente
 │   ├── *.service.ts            # Serviços de domínio das empresas no cliente
-│   └── server/                 # Regras: orders, dashboard, reports, catalog, users, product/branding images, companies, admin-dashboard, admin-users, plans, audit, platform-settings, plan-limits
+│   └── server/                 # Regras: orders, dashboard, reports, catalog, users, images, companies, admin-*, plans, audit, platform-settings, menu, marketing, meta-capi
 ├── types/                      # Tipos compartilhados (DTOs)
 ├── public/images/              # Imagem padrão "Sem imagem" dos produtos
 ├── uploads/                    # Diretório local de uploads (em Docker/EasyPanel: volume em /app/uploads)
@@ -348,12 +429,14 @@ Modelos Prisma (PostgreSQL):
 - **Company**: nome, logo, responsável, email, telefone, plano, status (`ACTIVE`/`BLOCKED`), status da assinatura (`ACTIVE`, `TRIAL`, `SUSPENDED`, `EXPIRED`, `CANCELED`), início/vencimento da assinatura, último acesso e timestamps. É a raiz do isolamento multiempresa.
 - **User**: nome, usuário único global, email único opcional, hash da senha, perfil (`SUPER_ADMIN`, `ADMIN`, `ATTENDANT`, `CASHIER`, `KITCHEN`), ativo, `empresa_id` (nulo apenas para Super Admin), último acesso e timestamps. Relaciona-se com comandas como atendente e como operador de fechamento.
 - **Category**: nome, `empresa_id`, timestamps; unicidade composta `(empresa_id, nome)` e relação 1:N com produtos (`onDelete: Restrict`).
-- **Product**: nome, código, preço `Decimal(10,2)`, `imageUrl` (caminho público da imagem, opcional), ativo, categoria, `empresa_id`, timestamps; unicidade composta `(empresa_id, código)`.
+- **Product**: nome, código, descrição opcional, preço `Decimal(10,2)`, `imageUrl` (caminho público da imagem, opcional), ativo, selos `isFeatured`, `isPromo`, `isBestSeller` e `isNew`, categoria, `empresa_id`, timestamps; unicidade composta `(empresa_id, código)`. É a única fonte de produtos para o PDV e para o Cardápio Digital.
 - **Customer**: nome, telefone, email, observações, `empresa_id`, timestamps; relação opcional com comandas via `customer_id` (preparado para evolução do cadastro de clientes).
 - **Order**: número sequencial único global, cliente opcional, mesa opcional, status (`OPEN`, `PREPARING`, `READY`, `DELIVERED`, `CLOSED`), total `Decimal(10,2)`, versão, atendente, operador de fechamento, forma de pagamento, `empresa_id`, `customer_id` opcional, timestamps de preparo/pronto/entrega/fechamento, criação e atualização. Índices por empresa + status/criação/fechamento.
 - **OrderItem**: comanda, produto, `empresa_id`, nome e preço unitário snapshot, quantidade, observação, timestamps. Exclusão em cascata pela comanda e restrição no produto.
 - **AuditLog**: empresa relacionada (opcional), usuário responsável (relação + snapshot de nome/email), ação, tipo/id da entidade, descrição, metadados JSON e data/hora.
 - **PlatformSetting**: registro único (`id = "platform"`) com nome da plataforma, logo, cor primária, cor de destaque, informações gerais e contatos de suporte.
+- **MenuConfig (`cardapio_configuracoes`)**: `empresa_id` único, `slug` único, logo, banner, favicon, descrição, WhatsApp, endereço, horário de funcionamento, cor primária/secundária, redes sociais (JSON), ordem das categorias (`String[]`), ativo e timestamps.
+- **MarketingConfig (`marketing_configs`)**: `empresa_id` único, configurações do Meta Pixel/CAPI (token armazenado apenas no servidor), GTM, GA4, Google Ads, Microsoft Clarity, TikTok Pixel, LinkedIn Insight Tag, consentimento LGPD e última validação.
 
 A migration `20261228233000_saas_multiempresa_master` cria as novas tabelas/enums, insere os planos Básico/Premium/Enterprise, a empresa padrão `Meu Estabelecimento` e as configurações iniciais, adiciona as colunas `empresa_id`/`email`/`last_access_at`/`customer_id` e faz o backfill de todos os registros existentes antes de aplicar as restrições `NOT NULL` e índices únicos compostos.
 
@@ -394,6 +477,19 @@ Todas as respostas são JSON. Rotas das empresas usam o cookie `comanda_session`
 | `PATCH` | `/api/admin/settings` | Atualiza nome, cores, informações, contatos e logo da plataforma |
 | `GET` | `/api/platform/branding` | Branding público (nome, logo, cores, contatos) |
 
+### Cardápio Digital e Marketing
+
+| Método | Rota | Perfis | Descrição |
+| --- | --- | --- | --- |
+| `GET` | `/cardapio/:slug` | Público | Página pública do cardápio (SEO, Open Graph, JSON-LD). Retorna 404 para slug inexistente e página `noindex` se inativo/bloqueado |
+| `GET` | `/api/menu/config` | Admin da empresa | Configuração do cardápio, categorias ordenadas e caminho público (cria config padrão se ainda não existir) |
+| `PATCH` | `/api/menu/config` | Admin da empresa | Atualiza slug, status, textos, cores, ordem das categorias, redes e uploads (`logo`, `banner`, `favicon`; flags `removeLogo`, `removeBanner`, `removeFavicon`) |
+| `GET` | `/api/menu/qrcode?format=png\|svg&download=1` | Admin da empresa | Gera o QR Code exclusivo do cardápio da empresa |
+| `POST` | `/api/cardapio/:slug/events` | Público | Recebe eventos do cardápio e encaminha para a Meta CAPI da empresa quando ativada |
+| `GET` | `/api/marketing/config` | Admin da empresa | Configurações de marketing (token da CAPI nunca é retornado; apenas `capiTokenSet`) |
+| `PATCH` | `/api/marketing/config` | Admin da empresa | Salva Pixel, CAPI, GTM, GA4, Google Ads, Clarity, integrações futuras e consentimento |
+| `POST` | `/api/marketing/test` | Admin da empresa | Valida formatos/token, registra `lastValidatedAt` e retorna o resultado por integração |
+
 ### Empresas (multiempresa)
 
 | Método | Rota | Perfis | Descrição |
@@ -414,7 +510,7 @@ Todas as respostas são JSON. Rotas das empresas usam o cookie `comanda_session`
 | `POST` | `/api/orders/:id/close` | Admin, Caixa | Fecha comanda com forma de pagamento |
 | `GET` | `/api/products?all=1` | Admin, Atendente | Lista produtos com `imageUrl` e `thumbnailUrl` (inativos apenas para admin com `all=1`) |
 | `POST` | `/api/products` | Admin | Cadastra produto (JSON ou `multipart/form-data` com campo `image`) |
-| `PATCH` | `/api/products/:id` | Admin | Atualiza produto, ativa/desativa, troca imagem (`image`) ou remove imagem (`removeImage=true`) |
+| `PATCH` | `/api/products/:id` | Admin | Atualiza produto (incluindo descrição e selos `isFeatured`, `isPromo`, `isBestSeller`, `isNew`), ativa/desativa, troca imagem (`image`) ou remove imagem (`removeImage=true`) |
 | `DELETE` | `/api/products/:id` | Admin | Exclui produto sem vendas e apaga sua imagem do armazenamento |
 | `GET` | `/uploads/products/...` | Público | Serve imagem principal e miniaturas WebP dos produtos |
 | `GET` | `/uploads/companies/...`, `/uploads/platform/...` | Público | Serve logos WebP de empresas e da plataforma |
@@ -436,7 +532,9 @@ Validações de entrada usam Zod; erros de validação retornam `422`, conflitos
 | `SESSION_SECRET` | Sim | Segredo para assinar o JWT; mínimo de 32 caracteres |
 | `TZ` | Recomendado | Fuso horário usado em “hoje”, relatórios e horários. Padrão do Compose: `America/Sao_Paulo` |
 | `PORT` | Não | Porta HTTP da aplicação (padrão `3000`) |
-| `UPLOAD_DIR` | Não | Diretório persistente das imagens. Local: `./uploads`; Docker/EasyPanel: `/app/uploads` (padrão da imagem Docker) |
+| `UPLOAD_DIR` | Não | Diretório persistente das imagens (produtos, logos, cardápio). Local: `./uploads`; Docker/EasyPanel: `/app/uploads` (padrão da imagem Docker) |
+| `APP_URL` | Recomendado | URL pública da aplicação (ex.: `https://pedeja.carloscalio.tech`), usada em links canônicos, Open Graph, QR Codes e eventos. Se omitida, é derivada dos headers da requisição |
+| `META_GRAPH_API_VERSION` | Não | Versão da Graph API usada pela Meta Conversions API (padrão `v21.0`) |
 | `SEED_DATABASE` | Não | `true` (padrão) executa o seed no entrypoint do container |
 | `SEED_MASTER_EMAIL` | Não | Email do Super Admin criado pelo seed (padrão `master@pedeja.com`) |
 | `SEED_MASTER_USERNAME` | Não | Usuário do Super Admin (padrão `master`) |
@@ -559,7 +657,8 @@ O projeto foi validado com:
 - `docker build` + container de produção saudável (`/api/health`) com migrations e seed aplicados.
 - **Teste de fumaça das empresas** (`npm run test:smoke`): 121 verificações cobrindo login, perfis, permissões, fluxo completo da comanda, eventos Socket.IO em múltiplos clientes, dashboard, relatórios, produtos, categorias, usuários, revogação de acesso, logout e módulo de imagens (upload multipart, validação de formato/tamanho/corrupção, redimensionamento, miniatura 4:3, troca, remoção, bloqueio de exclusão de produto vendido e limpeza de arquivos). O teste remove os dados que cria.
 - **Teste de fumaça do Painel Master** (`npm run test:admin`): 123 verificações cobrindo login master por email, bloqueio de acesso de usuários comuns às APIs administrativas, dashboard e gráficos, planos, criação de empresa com logo e administrador inicial, login no ambiente isolado, bloqueio de acesso cruzado entre empresas (comandas, produtos, categorias, usuários), limites de plano, Socket.IO isolado por empresa + atividade master, impersonação e retorno, auditoria, bloqueio/reativação de empresa e assinatura, edição/logo de empresa, gestão de usuários e permissões, configurações/branding e restauração. O teste remove os dados que cria.
-- **Testes de navegador** (Playwright, execução local): fluxo completo das empresas com quatro sessões simultâneas, atualizações em tempo real, tema escuro, layout mobile e fluxos de imagem; e 22 verificações do Painel Master (login, proteção de rotas, dashboard com gráficos, empresas, detalhes, impersonação com aviso e retorno, bloqueio/reativação, usuários, planos, logs, configurações com aplicação de cores/logo em tempo real, responsividade e logout).
+- **Testes de navegador** (Playwright, execução local): fluxo completo das empresas com quatro sessões simultâneas, atualizações em tempo real, tema escuro, layout mobile e fluxos de imagem; 22 verificações do Painel Master (login, proteção de rotas, dashboard com gráficos, empresas, detalhes, impersonação com aviso e retorno, bloqueio/reativação, usuários, planos, logs, configurações com aplicação de cores/logo em tempo real, responsividade e logout); e 28 verificações do Cardápio Digital/Marketing (página pública sem login, busca em tempo real, modal de produto, WhatsApp, QR Code PNG/SVG, upload de banner/favicon, configuração e teste de Pixel/CAPI/GTM/GA4/Clarity, consentimento LGPD bloqueando scripts/eventos antes do aceite, eventos `PageView`, `ViewContent`, `Search`, `Contact` e `GenerateLead`, recusa de cookies e isolamento de scripts).
+- **Validação da API do Cardápio/Marketing:** 25 verificações cobrindo permissões (somente Admin da empresa), slug inválido, SEO/Open Graph/JSON-LD, ausência de scripts no HTML do servidor, QR Code, uploads, proteção do token CAPI, teste de integração e endpoint de eventos.
 
 Para rodar os testes de fumaça com a aplicação em execução:
 

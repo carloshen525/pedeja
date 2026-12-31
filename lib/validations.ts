@@ -155,21 +155,41 @@ const productCategorySchema = z
   .trim()
   .min(1, "Selecione uma categoria.");
 
+const productDescriptionSchema = z.preprocess(
+  emptyStringToNull,
+  z
+    .string({ invalid_type_error: "Descrição inválida." })
+    .trim()
+    .max(300, "A descrição deve ter no máximo 300 caracteres.")
+    .nullable()
+    .optional(),
+);
+
 export const createProductSchema = z.object({
   name: productNameSchema,
   code: productCodeSchema,
+  description: productDescriptionSchema,
   price: productPriceSchema,
   categoryId: productCategorySchema,
   active: z.boolean().optional().default(true),
+  isFeatured: z.boolean().optional().default(false),
+  isPromo: z.boolean().optional().default(false),
+  isBestSeller: z.boolean().optional().default(false),
+  isNew: z.boolean().optional().default(false),
 });
 
 export const updateProductSchema = z
   .object({
     name: productNameSchema.optional(),
     code: productCodeSchema.optional(),
+    description: productDescriptionSchema,
     price: productPriceSchema.optional(),
     categoryId: productCategorySchema.optional(),
     active: z.boolean().optional(),
+    isFeatured: z.boolean().optional(),
+    isPromo: z.boolean().optional(),
+    isBestSeller: z.boolean().optional(),
+    isNew: z.boolean().optional(),
     removeImage: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {

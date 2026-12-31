@@ -75,14 +75,16 @@ model Company {
   createdAt             DateTime           @default(now()) @map("created_at")
   updatedAt             DateTime           @updatedAt @map("updated_at")
 
-  plan       Plan?         @relation(fields: [planId], references: [id], onDelete: SetNull)
-  users      User[]
-  categories Category[]
-  products   Product[]
-  orders     Order[]
-  orderItems OrderItem[]
-  customers  Customer[]
-  auditLogs  AuditLog[]
+  plan            Plan?            @relation(fields: [planId], references: [id], onDelete: SetNull)
+  users           User[]
+  categories      Category[]
+  products        Product[]
+  orders          Order[]
+  orderItems      OrderItem[]
+  customers       Customer[]
+  auditLogs       AuditLog[]
+  menuConfig      MenuConfig?
+  marketingConfig MarketingConfig?
 
   @@index([status])
   @@index([planId])
@@ -129,16 +131,21 @@ model Category {
 }
 
 model Product {
-  id         String      @id @default(cuid())
-  name       String
-  code       String
-  price      Decimal     @db.Decimal(10, 2)
-  imageUrl   String?     @map("image_url")
-  active     Boolean     @default(true)
-  categoryId String      @map("category_id")
-  companyId  String      @map("empresa_id")
-  createdAt  DateTime    @default(now()) @map("created_at")
-  updatedAt  DateTime    @updatedAt @map("updated_at")
+  id           String      @id @default(cuid())
+  name         String
+  code         String
+  description  String?
+  price        Decimal     @db.Decimal(10, 2)
+  imageUrl     String?     @map("image_url")
+  active       Boolean     @default(true)
+  isFeatured   Boolean     @default(false) @map("is_featured")
+  isPromo      Boolean     @default(false) @map("is_promo")
+  isBestSeller Boolean     @default(false) @map("is_best_seller")
+  isNew        Boolean     @default(false) @map("is_new")
+  categoryId   String      @map("category_id")
+  companyId    String      @map("empresa_id")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
 
   company    Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
   category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -247,6 +254,53 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+model MenuConfig {
+  id             String   @id @default(cuid())
+  companyId      String   @unique @map("empresa_id")
+  slug           String   @unique
+  logoUrl        String?  @map("logo_url")
+  bannerUrl      String?  @map("banner_url")
+  faviconUrl     String?  @map("favicon_url")
+  description    String?
+  whatsapp       String?
+  address        String?
+  openingHours   String?  @map("opening_hours")
+  primaryColor   String   @default("#f97316") @map("primary_color")
+  secondaryColor String   @default("#f59e0b") @map("secondary_color")
+  socialLinks    Json?    @map("social_links")
+  categoryOrder  String[] @default([]) @map("category_order")
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("cardapio_configuracoes")
+}
+
+model MarketingConfig {
+  id                  String    @id @default(cuid())
+  companyId           String    @unique @map("empresa_id")
+  metaPixelEnabled    Boolean   @default(false) @map("meta_pixel_enabled")
+  metaPixelId         String?   @map("meta_pixel_id")
+  metaCapiEnabled     Boolean   @default(false) @map("meta_capi_enabled")
+  metaCapiAccessToken String?   @map("meta_capi_access_token")
+  gtmId               String?   @map("gtm_id")
+  ga4MeasurementId    String?   @map("ga4_measurement_id")
+  googleAdsId         String?   @map("google_ads_id")
+  clarityProjectId    String?   @map("clarity_project_id")
+  tiktokPixelId       String?   @map("tiktok_pixel_id")
+  linkedinPartnerId   String?   @map("linkedin_partner_id")
+  requireConsent      Boolean   @default(true) @map("require_consent")
+  lastValidatedAt     DateTime? @map("last_validated_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  company             Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("marketing_configs")
 }
 
 model PlatformSetting {

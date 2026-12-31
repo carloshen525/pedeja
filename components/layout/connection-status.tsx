@@ -5,7 +5,9 @@ import {
   ChefHat,
   ClipboardList,
   LayoutDashboard,
+  Megaphone,
   Package,
+  Store,
   Users,
   Wallet,
   Wifi,
@@ -22,6 +24,8 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   ChefHat,
   Wallet,
   Package,
+  Store,
+  Megaphone,
   BarChart3,
   Users,
 };
