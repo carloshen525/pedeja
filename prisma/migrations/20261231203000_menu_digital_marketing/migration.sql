@@ -1,12 +1,13 @@
--- AlterTable
-ALTER TABLE "products" ADD COLUMN     "description" TEXT,
-ADD COLUMN     "is_best_seller" BOOLEAN NOT NULL DEFAULT false,
-ADD COLUMN     "is_featured" BOOLEAN NOT NULL DEFAULT false,
-ADD COLUMN     "is_new" BOOLEAN NOT NULL DEFAULT false,
-ADD COLUMN     "is_promo" BOOLEAN NOT NULL DEFAULT false;
+-- Migration idempotente: pode ser reexecutada com segurança após uma falha parcial.
+-- AlterTable: novos campos de produto (descrição e selos do cardápio digital)
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "is_best_seller" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "is_featured" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "is_new" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "is_promo" BOOLEAN NOT NULL DEFAULT false;
 
 -- CreateTable
-CREATE TABLE "cardapio_configuracoes" (
+CREATE TABLE IF NOT EXISTS "cardapio_configuracoes" (
     "id" TEXT NOT NULL,
     "empresa_id" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
@@ -29,7 +30,7 @@ CREATE TABLE "cardapio_configuracoes" (
 );
 
 -- CreateTable
-CREATE TABLE "marketing_configs" (
+CREATE TABLE IF NOT EXISTS "marketing_configs" (
     "id" TEXT NOT NULL,
     "empresa_id" TEXT NOT NULL,
     "meta_pixel_enabled" BOOLEAN NOT NULL DEFAULT false,
@@ -51,19 +52,35 @@ CREATE TABLE "marketing_configs" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "cardapio_configuracoes_empresa_id_key" ON "cardapio_configuracoes"("empresa_id");
+CREATE UNIQUE INDEX IF NOT EXISTS "cardapio_configuracoes_empresa_id_key" ON "cardapio_configuracoes"("empresa_id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "cardapio_configuracoes_slug_key" ON "cardapio_configuracoes"("slug");
+CREATE UNIQUE INDEX IF NOT EXISTS "cardapio_configuracoes_slug_key" ON "cardapio_configuracoes"("slug");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "marketing_configs_empresa_id_key" ON "marketing_configs"("empresa_id");
+CREATE UNIQUE INDEX IF NOT EXISTS "marketing_configs_empresa_id_key" ON "marketing_configs"("empresa_id");
 
--- AddForeignKey
-ALTER TABLE "cardapio_configuracoes" ADD CONSTRAINT "cardapio_configuracoes_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "companies"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+-- AddForeignKey (condicional para permitir reexecução idempotente)
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'cardapio_configuracoes_empresa_id_fkey'
+    ) THEN
+        ALTER TABLE "cardapio_configuracoes"
+            ADD CONSTRAINT "cardapio_configuracoes_empresa_id_fkey"
+            FOREIGN KEY ("empresa_id") REFERENCES "companies"("id")
+            ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
 
--- AddForeignKey
-ALTER TABLE "marketing_configs" ADD CONSTRAINT "marketing_configs_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "companies"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'marketing_configs_empresa_id_fkey'
+    ) THEN
+        ALTER TABLE "marketing_configs"
+            ADD CONSTRAINT "marketing_configs_empresa_id_fkey"
+            FOREIGN KEY ("empresa_id") REFERENCES "companies"("id")
+            ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+END $$;
 
 -- Configurações padrão do Cardápio Digital e Marketing para empresas existentes
 INSERT INTO "cardapio_configuracoes" ("id", "empresa_id", "slug", "primary_color", "secondary_color", "category_order", "active", "created_at", "updated_at")
@@ -113,11 +130,11 @@ END
 WHERE "description" IS NULL
   AND "code" IN ('L001','L002','L003','L004','S001','S002','S003','S004','B001','B002','B003','B004','B005','D001','D002','D003','P001','P002','P003','O001');
 
--- Destaques iniciais do cardápio digital para a empresa padrão
-UPDATE "products" SET "is_featured" = true, "is_best_seller" = true WHERE "company_id" = 'company_default' AND "code" = 'L001';
-UPDATE "products" SET "is_promo" = true WHERE "company_id" = 'company_default' AND "code" = 'L003';
-UPDATE "products" SET "is_best_seller" = true WHERE "company_id" = 'company_default' AND "code" = 'S001';
-UPDATE "products" SET "is_featured" = true WHERE "company_id" = 'company_default' AND "code" = 'B004';
-UPDATE "products" SET "is_new" = true WHERE "company_id" = 'company_default' AND "code" IN ('D001', 'P003');
-UPDATE "products" SET "is_best_seller" = true WHERE "company_id" = 'company_default' AND "code" = 'P002';
-UPDATE "products" SET "is_featured" = true, "is_promo" = true WHERE "company_id" = 'company_default' AND "code" = 'O001';
+-- Destaques iniciais do cardápio digital para a empresa padrão (coluna empresa_id)
+UPDATE "products" SET "is_featured" = true, "is_best_seller" = true WHERE "empresa_id" = 'company_default' AND "code" = 'L001';
+UPDATE "products" SET "is_promo" = true WHERE "empresa_id" = 'company_default' AND "code" = 'L003';
+UPDATE "products" SET "is_best_seller" = true WHERE "empresa_id" = 'company_default' AND "code" = 'S001';
+UPDATE "products" SET "is_featured" = true WHERE "empresa_id" = 'company_default' AND "code" = 'B004';
+UPDATE "products" SET "is_new" = true WHERE "empresa_id" = 'company_default' AND "code" IN ('D001', 'P003');
+UPDATE "products" SET "is_best_seller" = true WHERE "empresa_id" = 'company_default' AND "code" = 'P002';
+UPDATE "products" SET "is_featured" = true, "is_promo" = true WHERE "empresa_id" = 'company_default' AND "code" = 'O001';
