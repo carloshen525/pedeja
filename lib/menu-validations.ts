@@ -146,4 +146,16 @@ export const updateMarketingConfigSchema = z.object({
     z.string().trim().max(40, "LinkedIn Partner ID muito longo.").nullable().optional(),
   ),
   requireConsent: z.boolean().optional(),
+  campaignMinIntervalDays: z.coerce
+    .number()
+    .int("Intervalo mínimo inválido.")
+    .min(0, "O intervalo mínimo não pode ser negativo.")
+    .max(3650, "Intervalo mínimo máximo de 3650 dias.")
+    .optional(),
+  attributionWindowDays: z.coerce
+    .number()
+    .int("Janela de atribuição inválida.")
+    .min(1, "A janela de atribuição deve ser de ao menos 1 dia.")
+    .max(365, "A janela de atribuição máxima é 365 dias.")
+    .optional(),
 });

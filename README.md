@@ -54,6 +54,105 @@ Plataforma **SaaS multiempresa** de comandas em tempo real para padarias, lancho
 - **Tempo real**: novas comandas, itens, quantidades, observações, status, fechamentos, catálogo e usuários são propagados para todos os clientes conectados. Ao reconectar, o cliente sincroniza o estado automaticamente.
 - **Interface**: tema claro e escuro, responsiva (desktop, tablet e celular), botões grandes, ícones Lucide, animações suaves e componentes no padrão shadcn/ui.
 
+## Marketing Inteligente (WhatsApp + Evolution API)
+
+Módulo multiempresa de automação de marketing por WhatsApp. Cada estabelecimento conecta a **própria instância** da [Evolution API](https://evolution-api.com/), cria campanhas, segmenta clientes, mede a jornada completa e descobre exatamente **qual campanha gerou cada venda**.
+
+### Áreas da interface
+
+| Área | Caminho |
+| --- | --- |
+| Visão geral e insights | `/marketing` |
+| Campanhas (criar, duplicar, pausar, ativar, finalizar) | `/marketing/campanhas` |
+| Dashboard e jornada da campanha | `/marketing/campanhas/{id}` |
+| Base de clientes | `/marketing/contatos` |
+| Comparação de campanhas | `/marketing/comparacao` |
+| Relatórios e gráficos | `/marketing/relatorios` |
+| Histórico de envios e respostas | `/marketing/historico` |
+| Marketing e Analytics (pixels/GA4/GTM/LGPD) | `/marketing/analytics` |
+| **Configurações > WhatsApp** | `/configuracoes/whatsapp` |
+
+### Configuração da Evolution API
+
+1. Suba um servidor da Evolution API (ex.: `https://evolution.seudominio.com`) e obtenha a API Key global.
+2. Defina no ambiente:
+
+```env
+APP_URL=https://pedeja.seudominio.com
+EVOLUTION_API_URL=https://evolution.seudominio.com
+EVOLUTION_API_KEY=sua-api-key
+# Opcional (fallback: SESSION_SECRET)
+MARKETING_ENCRYPTION_KEY=
+MARKETING_TIMEZONE=America/Sao_Paulo
+MARKETING_WORKER_ENABLED=true
+MARKETING_WORKER_INTERVAL_MS=15000
+```
+
+3. Em **Configurações > WhatsApp**, clique em **Nova instância**. O sistema cria a instância na Evolution (`WHATSAPP-BAILEYS`), registra automaticamente o webhook exclusivo da empresa, gera o QR Code e salva a API Key criptografada (AES-256-GCM). Também é possível informar URL/API Key próprias por instância (a UI nunca retorna a chave).
+4. Escaneie o QR Code no WhatsApp. O status é atualizado em tempo real via webhook (`🟢 Conectado`, `🟡 Conectando`, `🔴 Desconectado`) e por polling enquanto conecta.
+5. Use **Sincronizar** para importar contatos, conversas, nomes, fotos, última mensagem/data e histórico recente. A base também incorpora automaticamente clientes cadastrados e pedidos fechados.
+
+> **`APP_URL` é obrigatório em produção** para gerar links rastreáveis e a URL dos webhooks. O webhook é registrado em `/api/webhooks/evolution/{token}` (público, autenticado pelo token único da instância).
+
+### Integração e arquitetura
+
+- **Camada de serviços** em `services/server/`:
+  - `evolution.ts` — `EvolutionService` (HTTP client com timeout, normalização de QR/estado/mensagens)
+  - `whatsapp.ts` — `WhatsAppService` (instâncias, conexão, sincronização, envio, ingestão de mensagens)
+  - `contacts.ts` — `ContactService` (base unificada, segmentos, estatísticas de pedidos)
+  - `campaigns.ts` — `CampaignService` (CRUD, duplicação, ativação, agendamento, renderização de variáveis)
+  - `webhooks.ts` — `WebhookService` (todos os eventos da Evolution + logs)
+  - `campaign-tracking.ts` — cliques, jornada, eventos do cardápio e atribuição de pedidos
+  - `campaign-analytics.ts` — métricas, dashboard, relatórios, comparação, histórico e insights
+  - `campaign-worker.ts` — worker de fila em background com retry e recuperação de envios presos
+  - `campaign-templates.ts` — modelos de mensagem
+- **Webhooks tratados**: `messages.upsert`, `send.message`, `messages.update` (entregue/lida), `contacts.upsert`, `contacts.update`, `connection.update`, `qrcode.updated`. Todos os eventos brutos ficam registrados em `evolution_webhook_logs` para auditoria e monitoramento de falhas.
+- **Tabelas novas** (todas com `empresa_id`): `whatsapp_instances`, `whatsapp_contacts`, `whatsapp_messages`, `marketing_campaigns`, `campaign_templates`, `campaign_recipients`, `campaign_events`, `evolution_webhook_logs`. `orders` recebeu `campanha_id`/`campanha_contato_id` para atribuição de vendas.
+- **Isolamento multiempresa**: todas as consultas e ações usam o `companyId` da sessão; instância, contatos, mensagens, campanhas, eventos, pixels e analytics são separados por `empresa_id`. A API Key da instância é criptografada e nunca exposta.
+
+### Campanhas, segmentação e agendamento
+
+- **Status**: Rascunho → Ativa → Pausada → Finalizada; também é possível duplicar qualquer campanha. Só rascunhos são editáveis/excluíveis.
+- **Campos**: nome, descrição, mensagem, modelo, público, período (data inicial/final), horário inicial/final, dias da semana, limite diário de mensagens, intervalo aleatório mínimo/máximo entre envios e intervalo mínimo entre campanhas.
+- **Modelos de mensagem**: biblioteca por empresa com editor e inserção de variáveis.
+- **Variáveis**: `{{nome}}`, `{{primeiro_nome}}`, `{{empresa}}`, `{{telefone}}`, `{{data}}`, `{{hora}}`, `{{ultimo_pedido}}`, `{{dias_sem_comprar}}`, `{{valor_ultimo_pedido}}` e `{{link}}`. Variáveis sem valor usam padrões seguros. O link rastreável é adicionado automaticamente ao final quando `{{link}}` não é usado.
+- **Segmentos**: todos os clientes, inativos, frequentes, VIP, sem comprar há X dias e novos. Regras adicionais ficam em `segment_rules` (JSON), preparadas para segmentações inteligentes futuras.
+- **Agendamento**: na ativação, os clientes elegíveis recebem horários distribuídos ao longo dos dias/horários permitidos, respeitando o limite diário e o intervalo aleatório — nunca todos ao mesmo tempo. Se a capacidade do período for insuficiente, a ativação é recusada com mensagem clara.
+- **Controle de frequência**: intervalo mínimo configurável na empresa (7/15/30/60/90 dias ou sem intervalo) ou por campanha. Clientes fora da janela são registrados como `SKIPPED` com o motivo; a regra é revalidada no momento do envio.
+
+### Rastreamento e jornada completa
+
+- Cada campanha gera automaticamente um código único e links rastreáveis:
+  - `https://SEU_DOMINIO/cardapio/{slug}?campanha={codigo}&cid={token_do_cliente}`
+  - Link curto alternativo: `/r/{codigo}?cid={token_do_cliente}`
+- Cada clique/abertura registra automaticamente empresa, campanha, cliente, data/hora, dispositivo (Mobile/Tablet/Desktop + SO + navegador), origem/referrer, URL e `sessionId` em `campaign_events`.
+- Eventos da jornada: `MESSAGE_SENT`, `MESSAGE_DELIVERED`, `MESSAGE_READ`, `MESSAGE_FAILED`, `MESSAGE_SKIPPED`, `LINK_CLICK`, `MENU_OPEN`, `PRODUCT_VIEW`, `MENU_ENGAGEMENT` (tempo de permanência), `WHATSAPP_CLICK`, `REPLY_RECEIVED` e `ORDER_PLACED`.
+- **Recebimento de respostas**: mensagens inbound via webhook atualizam a conversa, vinculam a campanha/recipiente, registram tempo até a primeira resposta e guardam todo o histórico em `whatsapp_messages`.
+- **Atribuição de vendas**: ao fechar uma comanda, o sistema localiza o contato (por `customer_id`, nome ou cliente cadastrado), procura a última interação da campanha dentro da janela de atribuição (padrão 7 dias, configurável em Configurações > WhatsApp), vincula `orders.campanha_id`/`campanha_contato_id`, registra `ORDER_PLACED` com valor e marca se o cliente foi reativado. As estatísticas de pedidos do contato são atualizadas automaticamente.
+- **Dashboard da campanha**: enviadas, entregues, cliques, visualizações do cardápio, conversas iniciadas, pedidos, clientes reativados, receita, ticket médio, taxa de conversão, retorno por mensagem e tempo médio no cardápio, além do funil completo e dos últimos eventos.
+- **Comparação**: campanhas com maior faturamento, conversão, acessos, pedidos e retorno financeiro por mensagem, filtráveis por período.
+- **Relatórios**: séries diárias de enviadas, cliques, conversões, receita, reativados e crescimento das campanhas.
+- **Inteligência (regras, IA-ready)**: melhor horário e dia da semana, campanhas com maior conversão, mensagens que geram mais respostas, produtos mais acessados e mais vendidos por campanhas e clientes com maior potencial de retorno. O provedor retorna `provider: "rules"`, com contrato pronto para substituição futura por IA.
+
+### Fila, escalabilidade e retry
+
+- A fila é persistida em `campaign_recipients` (status `SCHEDULED` → `SENDING` → `SENT`/`DELIVERED`/`READ`/`FAILED`/`SKIPPED`). O worker (`campaign-worker.ts`) roda no servidor HTTP customizado a cada `MARKETING_WORKER_INTERVAL_MS` e faz claim atômico por linha, evitando envio duplicado mesmo com múltiplas réplicas.
+- Falhas de envio são registradas em `MESSAGE_FAILED` e re-tentadas até 3 vezes com backoff; envios presos em `SENDING` por mais de 10 minutos são recuperados automaticamente.
+- `POST /api/marketing/worker/tick` (Admin) permite processar a fila manualmente. Em campanhas ativas, o dashboard também expõe **Processar fila**.
+- Múltiplas instâncias por empresa são suportadas (`is_default` + instância por campanha). A arquitetura de fila/eventos/logs está preparada para workers dedicados e Redis em escala maior.
+- **Futuro preparado**: IA respondendo/criando campanhas, fidelidade, cashback, cupons, aniversariantes, pedidos online/carrinho/delivery e CRM — via `segment_rules`, `campaign_events` normalizado e camada de serviços desacoplada da Evolution API.
+
+### Principais APIs
+
+- WhatsApp: `GET/POST /api/whatsapp/instances`, `PATCH/DELETE /api/whatsapp/instances/{id}`, `POST .../{id}/connect|disconnect|reconnect|sync`, `GET .../{id}/status`
+- Webhooks: `POST /api/webhooks/evolution/{token}` e `POST /api/webhooks/evolution?token=...`
+- Campanhas: `GET/POST /api/marketing/campaigns`, `GET/PATCH/DELETE /api/marketing/campaigns/{id}`, `POST .../{id}/duplicate|activate|pause|finish`
+- Modelos: `GET/POST /api/marketing/templates`, `PATCH/DELETE /api/marketing/templates/{id}`
+- Contatos: `GET /api/marketing/contacts`, `GET /api/marketing/contacts/{id}`, `POST /api/marketing/contacts/sync`
+- Analytics: `GET /api/marketing/overview`, `/insights`, `/comparison`, `/reports`, `/history`
+- Rastreamento público: `GET /r/{codigo}`, `POST /api/cardapio/{slug}/track`
+- Frequência/atribuição: `GET/PATCH /api/marketing/config` (`campaignMinIntervalDays`, `attributionWindowDays`)
+
 ## Stack
 
 - [Next.js 15](https://nextjs.org/) (App Router) + React 19
@@ -577,6 +676,12 @@ Se a senha tiver caracteres especiais, faça o percent-encoding na URL.
 ```env
 DATABASE_URL=postgresql://comanda:SENHA_FORTE@seu-postgres:5432/comanda?schema=public
 SESSION_SECRET=cole-aqui-uma-chave-aleatoria-com-32-ou-mais-caracteres
+APP_URL=https://pedeja.seudominio.com
+EVOLUTION_API_URL=https://evolution.seudominio.com
+EVOLUTION_API_KEY=cole-a-api-key-da-evolution
+MARKETING_TIMEZONE=America/Sao_Paulo
+MARKETING_WORKER_ENABLED=true
+MARKETING_WORKER_INTERVAL_MS=15000
 TZ=America/Sao_Paulo
 UPLOAD_DIR=/app/uploads
 SEED_DATABASE=true
@@ -657,6 +762,7 @@ O projeto foi validado com:
 - `docker build` + container de produção saudável (`/api/health`) com migrations e seed aplicados.
 - **Teste de fumaça das empresas** (`npm run test:smoke`): 121 verificações cobrindo login, perfis, permissões, fluxo completo da comanda, eventos Socket.IO em múltiplos clientes, dashboard, relatórios, produtos, categorias, usuários, revogação de acesso, logout e módulo de imagens (upload multipart, validação de formato/tamanho/corrupção, redimensionamento, miniatura 4:3, troca, remoção, bloqueio de exclusão de produto vendido e limpeza de arquivos). O teste remove os dados que cria.
 - **Teste de fumaça do Painel Master** (`npm run test:admin`): 123 verificações cobrindo login master por email, bloqueio de acesso de usuários comuns às APIs administrativas, dashboard e gráficos, planos, criação de empresa com logo e administrador inicial, login no ambiente isolado, bloqueio de acesso cruzado entre empresas (comandas, produtos, categorias, usuários), limites de plano, Socket.IO isolado por empresa + atividade master, impersonação e retorno, auditoria, bloqueio/reativação de empresa e assinatura, edição/logo de empresa, gestão de usuários e permissões, configurações/branding e restauração. O teste remove os dados que cria.
+- **Teste de fumaça do Marketing Inteligente** (`npm run test:marketing`): cobre autenticação e configuração, sincronização da base de clientes, modelos de mensagem, criação/duplicação/ativação/pausa/finalização de campanhas, link rastreável individual, registro de cliques/cardápio/produtos/tempo de permanência, webhooks da Evolution (entrega, leitura e resposta), atribuição automática de pedido com receita e cliente reativado, comparação, relatórios, insights e histórico. O teste usa dados isolados e remove tudo o que cria.
 - **Testes de navegador** (Playwright, execução local): fluxo completo das empresas com quatro sessões simultâneas, atualizações em tempo real, tema escuro, layout mobile e fluxos de imagem; 22 verificações do Painel Master (login, proteção de rotas, dashboard com gráficos, empresas, detalhes, impersonação com aviso e retorno, bloqueio/reativação, usuários, planos, logs, configurações com aplicação de cores/logo em tempo real, responsividade e logout); e 28 verificações do Cardápio Digital/Marketing (página pública sem login, busca em tempo real, modal de produto, WhatsApp, QR Code PNG/SVG, upload de banner/favicon, configuração e teste de Pixel/CAPI/GTM/GA4/Clarity, consentimento LGPD bloqueando scripts/eventos antes do aceite, eventos `PageView`, `ViewContent`, `Search`, `Contact` e `GenerateLead`, recusa de cookies e isolamento de scripts).
 - **Validação da API do Cardápio/Marketing:** 25 verificações cobrindo permissões (somente Admin da empresa), slug inválido, SEO/Open Graph/JSON-LD, ausência de scripts no HTML do servidor, QR Code, uploads, proteção do token CAPI, teste de integração e endpoint de eventos.
 
@@ -666,10 +772,12 @@ Para rodar os testes de fumaça com a aplicação em execução:
 # Com a aplicação em http://localhost:3000
 npm run test:smoke
 npm run test:admin
+npm run test:marketing
 
 # Ou apontando para outro endereço
 SMOKE_BASE_URL=http://localhost:3100 npm run test:smoke
 SMOKE_BASE_URL=http://localhost:3100 npm run test:admin
+SMOKE_BASE_URL=http://localhost:3100 npm run test:marketing
 ```
 
 > O teste de fumaça acessa o banco configurado em `DATABASE_URL` (arquivo `.env`) para limpar os registros criados. Use-o em ambiente de desenvolvimento/homologação e não contra dados reais.

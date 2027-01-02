@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageContainer, PageHeader } from "@/components/layout/page";
+import { MarketingTabs } from "@/components/marketing/marketing-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,12 +66,12 @@ const STATUS_STYLES: Record<
       "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300",
   },
   not_configured: {
-    label: "Não configurado",
+    label: "NÃ£o configurado",
     className:
       "border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
   },
   invalid: {
-    label: "Inválido",
+    label: "InvÃ¡lido",
     className:
       "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300",
   },
@@ -133,7 +134,7 @@ export function MarketingView() {
       setLoadError(
         requestError instanceof ApiClientError
           ? requestError.message
-          : "Não foi possível carregar as configurações de marketing.",
+          : "NÃ£o foi possÃ­vel carregar as configuraÃ§Ãµes de marketing.",
       );
     } finally {
       setLoading(false);
@@ -172,13 +173,13 @@ export function MarketingView() {
       const saved = await marketingService.updateConfig(buildPayload());
       applyConfig(saved);
       setTestResult(null);
-      if (showToast) toast.success("Configurações de marketing salvas.");
+      if (showToast) toast.success("ConfiguraÃ§Ãµes de marketing salvas.");
       return saved;
     } catch (requestError) {
       const message =
         requestError instanceof ApiClientError
           ? requestError.message
-          : "Não foi possível salvar as configurações de marketing.";
+          : "NÃ£o foi possÃ­vel salvar as configuraÃ§Ãµes de marketing.";
       setFormError(message);
       if (!showToast) toast.error(message);
       return null;
@@ -202,12 +203,12 @@ export function MarketingView() {
       const response = await marketingService.testIntegration();
       setTestResult(response.result);
       setConfig(response.config);
-      toast.success("Teste de integração concluído.");
+      toast.success("Teste de integraÃ§Ã£o concluÃ­do.");
     } catch (requestError) {
       toast.error(
         requestError instanceof ApiClientError
           ? requestError.message
-          : "Não foi possível testar a integração.",
+          : "NÃ£o foi possÃ­vel testar a integraÃ§Ã£o.",
       );
     } finally {
       setTesting(false);
@@ -233,7 +234,7 @@ export function MarketingView() {
       <PageContainer>
         <div className="flex min-h-[50vh] flex-col items-center justify-center rounded-3xl border border-dashed bg-card/60 p-8 text-center">
           <Megaphone className="h-8 w-8 text-muted-foreground" />
-          <h2 className="mt-4 text-xl font-bold">Não foi possível carregar o marketing</h2>
+          <h2 className="mt-4 text-xl font-bold">NÃ£o foi possÃ­vel carregar o marketing</h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
             {loadError ?? "Tente novamente em instantes."}
           </p>
@@ -269,28 +270,28 @@ export function MarketingView() {
       ),
       helper: config.capiTokenSet
         ? "Access Token salvo"
-        : "Token não configurado",
+        : "Token nÃ£o configurado",
     },
     {
       key: "gtm",
       label: "Google Tag Manager",
       icon: Globe,
       status: statusOf(Boolean(config.gtmId), config.gtmId),
-      helper: config.gtmId ?? "GTM não configurado",
+      helper: config.gtmId ?? "GTM nÃ£o configurado",
     },
     {
       key: "ga4",
       label: "Google Analytics 4",
       icon: BarChart3,
       status: statusOf(Boolean(config.ga4MeasurementId), config.ga4MeasurementId),
-      helper: config.ga4MeasurementId ?? "GA4 não configurado",
+      helper: config.ga4MeasurementId ?? "GA4 nÃ£o configurado",
     },
     {
       key: "clarity",
       label: "Microsoft Clarity",
       icon: Target,
       status: statusOf(Boolean(config.clarityProjectId), config.clarityProjectId),
-      helper: config.clarityProjectId ?? "Clarity não configurado",
+      helper: config.clarityProjectId ?? "Clarity nÃ£o configurado",
     },
   ];
 
@@ -305,9 +306,10 @@ export function MarketingView() {
 
   return (
     <PageContainer>
+      <MarketingTabs />
       <PageHeader
         title="Marketing e Analytics"
-        description="Configure Pixel da Meta, CAPI, Google Tag Manager, GA4, Clarity e consentimento LGPD do seu cardápio digital."
+        description="Configure Pixel da Meta, CAPI, Google Tag Manager, GA4, Clarity e consentimento LGPD do seu cardÃ¡pio digital."
         actions={
           <>
             <Button
@@ -322,7 +324,7 @@ export function MarketingView() {
               ) : (
                 <Wand2 />
               )}
-              {testing ? "Testando..." : "Testar integração"}
+              {testing ? "Testando..." : "Testar integraÃ§Ã£o"}
             </Button>
             <Button type="submit" form="marketing-form" size="lg" disabled={saving || testing}>
               {saving ? (
@@ -333,7 +335,7 @@ export function MarketingView() {
               ) : (
                 <>
                   <Save />
-                  Salvar alterações
+                  Salvar alteraÃ§Ãµes
                 </>
               )}
             </Button>
@@ -365,11 +367,11 @@ export function MarketingView() {
               <Clock className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-sm font-semibold">Última validação</p>
+              <p className="text-sm font-semibold">Ãšltima validaÃ§Ã£o</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {config.lastValidatedAt
                   ? formatDateTime(config.lastValidatedAt)
-                  : "Ainda não validado. Clique em Testar integração para validar os formatos e registrar."}
+                  : "Ainda nÃ£o validado. Clique em Testar integraÃ§Ã£o para validar os formatos e registrar."}
               </p>
             </div>
           </div>
@@ -385,11 +387,11 @@ export function MarketingView() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CircleCheck className="h-4 w-4 text-emerald-500" />
-              Resultado do teste de integração
+              Resultado do teste de integraÃ§Ã£o
             </CardTitle>
             <CardDescription>
-              Validado em {formatDateTime(testResult.testedAt)}. As verificações
-              checam formato dos identificadores e presença de token.
+              Validado em {formatDateTime(testResult.testedAt)}. As verificaÃ§Ãµes
+              checam formato dos identificadores e presenÃ§a de token.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -432,7 +434,7 @@ export function MarketingView() {
                 Meta Pixel e Conversions API
               </CardTitle>
               <CardDescription>
-                O Pixel e a CAPI são carregados exclusivamente no cardápio digital
+                O Pixel e a CAPI sÃ£o carregados exclusivamente no cardÃ¡pio digital
                 desta empresa, usando as credenciais configuradas abaixo.
               </CardDescription>
             </CardHeader>
@@ -443,7 +445,7 @@ export function MarketingView() {
                     Ativar Pixel da Meta
                   </Label>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Carrega o Pixel oficial somente no seu cardápio digital.
+                    Carrega o Pixel oficial somente no seu cardÃ¡pio digital.
                   </p>
                 </div>
                 <Switch
@@ -476,7 +478,7 @@ export function MarketingView() {
                       Ativar Meta Conversions API (CAPI)
                     </Label>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Envia os mesmos eventos pelo servidor, com deduplicação por
+                      Envia os mesmos eventos pelo servidor, com deduplicaÃ§Ã£o por
                       event_id.
                     </p>
                   </div>
@@ -529,7 +531,7 @@ export function MarketingView() {
                     </label>
                   )}
                   <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    O token fica armazenado apenas no servidor e nunca é enviado ao
+                    O token fica armazenado apenas no servidor e nunca Ã© enviado ao
                     navegador dos visitantes.
                   </p>
                 </div>
@@ -544,7 +546,7 @@ export function MarketingView() {
                 Google e Microsoft
               </CardTitle>
               <CardDescription>
-                IDs carregados automaticamente no cardápio quando preenchidos.
+                IDs carregados automaticamente no cardÃ¡pio quando preenchidos.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -575,7 +577,7 @@ export function MarketingView() {
                 />
                 <p className="text-[11px] text-muted-foreground">
                   Registra page_view, view_item, search, contact, generate_lead e
-                  user_engagement (tempo de permanência).
+                  user_engagement (tempo de permanÃªncia).
                 </p>
               </div>
               <div className="space-y-2">
@@ -590,7 +592,7 @@ export function MarketingView() {
                   className="font-mono uppercase"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Estrutura de conversões preparada para uso futuro.
+                  Estrutura de conversÃµes preparada para uso futuro.
                 </p>
               </div>
               <div className="space-y-2">
@@ -616,7 +618,7 @@ export function MarketingView() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Megaphone className="h-4 w-4 text-primary" />
-                Outras integrações (preparadas)
+                Outras integraÃ§Ãµes (preparadas)
               </CardTitle>
               <CardDescription>
                 Estrutura modular pronta para novas plataformas. Estes IDs ficam
@@ -638,7 +640,7 @@ export function MarketingView() {
                   className="font-mono uppercase"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Salvo para carregamento em versão futura.
+                  Salvo para carregamento em versÃ£o futura.
                 </p>
               </div>
               <div className="space-y-2">
@@ -655,7 +657,7 @@ export function MarketingView() {
                   disabled={saving}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Salvo para carregamento em versão futura.
+                  Salvo para carregamento em versÃ£o futura.
                 </p>
               </div>
             </CardContent>
@@ -669,7 +671,7 @@ export function MarketingView() {
               </CardTitle>
               <CardDescription>
                 Escolha como os scripts de rastreamento devem ser carregados no
-                cardápio digital.
+                cardÃ¡pio digital.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -680,8 +682,8 @@ export function MarketingView() {
                   </Label>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                     {requireConsent
-                      ? "O visitante verá um banner de cookies. Pixel, GTM, GA4, Clarity e CAPI só são ativados após clicar em Aceitar."
-                      : "As ferramentas de rastreamento carregam automaticamente ao abrir o cardápio, sem banner."}
+                      ? "O visitante verÃ¡ um banner de cookies. Pixel, GTM, GA4, Clarity e CAPI sÃ³ sÃ£o ativados apÃ³s clicar em Aceitar."
+                      : "As ferramentas de rastreamento carregam automaticamente ao abrir o cardÃ¡pio, sem banner."}
                   </p>
                 </div>
                 <Switch

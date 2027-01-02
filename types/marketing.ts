@@ -17,6 +17,8 @@ export interface MarketingConfigDTO {
   tiktokPixelId: string | null;
   linkedinPartnerId: string | null;
   requireConsent: boolean;
+  campaignMinIntervalDays: number;
+  attributionWindowDays: number;
   lastValidatedAt: string | null;
   updatedAt: string;
 }
@@ -34,6 +36,8 @@ export interface UpdateMarketingConfigInput {
   tiktokPixelId?: string | null;
   linkedinPartnerId?: string | null;
   requireConsent?: boolean;
+  campaignMinIntervalDays?: number;
+  attributionWindowDays?: number;
 }
 
 export type MarketingCheckStatus =

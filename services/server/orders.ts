@@ -11,6 +11,7 @@ import type { Role } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { REALTIME_EVENTS } from "@/lib/realtime";
 import { emitRealtime } from "@/lib/socket-server";
+import { attributeOrderToCampaign } from "@/services/server/campaign-tracking";
 import type {
   AddOrderItemInput,
   CreateOrderInput,
@@ -487,5 +488,10 @@ export async function closeOrder(
 
   const dto = toOrderDTO(order);
   emitOrder(REALTIME_EVENTS.ORDER_CLOSED, dto);
+  try {
+    await attributeOrderToCampaign(order.id, actor.companyId);
+  } catch (error) {
+    console.error("[marketing] Falha ao atribuir pedido à campanha:", error);
+  }
   return dto;
 }

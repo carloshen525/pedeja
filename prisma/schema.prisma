@@ -43,6 +43,70 @@ enum SubscriptionStatus {
   CANCELED
 }
 
+enum WhatsAppInstanceStatus {
+  CONNECTED
+  CONNECTING
+  DISCONNECTED
+  ERROR
+}
+
+enum WhatsAppMessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum WhatsAppMessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  RECEIVED
+  FAILED
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  FINISHED
+}
+
+enum CampaignSegment {
+  ALL
+  INACTIVE
+  FREQUENT
+  VIP
+  NO_PURCHASE_DAYS
+  NEW
+}
+
+enum CampaignRecipientStatus {
+  PENDING
+  SCHEDULED
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+  CANCELED
+}
+
+enum CampaignEventType {
+  MESSAGE_SENT
+  MESSAGE_DELIVERED
+  MESSAGE_READ
+  MESSAGE_FAILED
+  MESSAGE_SKIPPED
+  LINK_CLICK
+  MENU_OPEN
+  PRODUCT_VIEW
+  MENU_ENGAGEMENT
+  WHATSAPP_CLICK
+  REPLY_RECEIVED
+  ORDER_PLACED
+}
+
 model Plan {
   id           String    @id @default(cuid())
   name         String    @unique
@@ -82,9 +146,15 @@ model Company {
   orders          Order[]
   orderItems      OrderItem[]
   customers       Customer[]
-  auditLogs       AuditLog[]
-  menuConfig      MenuConfig?
-  marketingConfig MarketingConfig?
+  auditLogs          AuditLog[]
+  menuConfig         MenuConfig?
+  marketingConfig    MarketingConfig?
+  whatsappInstances  WhatsAppInstance[]
+  whatsappContacts   WhatsAppContact[]
+  whatsappMessages   WhatsAppMessage[]
+  campaigns          MarketingCampaign[]
+  campaignTemplates  CampaignTemplate[]
+  campaignEvents     CampaignEvent[]
 
   @@index([status])
   @@index([planId])
@@ -169,11 +239,13 @@ model Customer {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  orders   Order[]
+  company          Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  orders           Order[]
+  whatsappContacts WhatsAppContact[]
 
   @@index([companyId])
   @@index([companyId, name])
+  @@index([companyId, phone])
   @@map("customers")
 }
 
@@ -194,16 +266,21 @@ model Order {
   closedAt      DateTime?      @map("closed_at")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
-  companyId     String         @map("empresa_id")
-  customerId    String?        @map("customer_id")
+  companyId         String          @map("empresa_id")
+  customerId        String?         @map("customer_id")
+  campaignId        String?         @map("campanha_id")
+  campaignContactId String?         @map("campanha_contato_id")
 
-  company       Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  attendant     User           @relation("OrderAttendant", fields: [attendantId], references: [id], onDelete: Restrict)
-  closedBy      User?          @relation("OrderClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
-  items         OrderItem[]
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer         Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  campaign         MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaignContact  WhatsAppContact?  @relation("OrderCampaignContact", fields: [campaignContactId], references: [id], onDelete: SetNull)
+  attendant        User              @relation("OrderAttendant", fields: [attendantId], references: [id], onDelete: Restrict)
+  closedBy         User?             @relation("OrderClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  items            OrderItem[]
 
   @@index([companyId, status])
+  @@index([companyId, campaignId])
   @@index([companyId, createdAt])
   @@index([companyId, closedAt])
   @@index([status])
@@ -294,6 +371,8 @@ model MarketingConfig {
   tiktokPixelId       String?   @map("tiktok_pixel_id")
   linkedinPartnerId   String?   @map("linkedin_partner_id")
   requireConsent      Boolean   @default(true) @map("require_consent")
+  campaignMinIntervalDays Int  @default(7) @map("campaign_min_interval_days")
+  attributionWindowDays   Int  @default(7) @map("attribution_window_days")
   lastValidatedAt     DateTime? @map("last_validated_at")
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
@@ -316,4 +395,244 @@ model PlatformSetting {
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("platform_settings")
+}
+
+model WhatsAppInstance {
+  id              String                 @id @default(cuid())
+  companyId       String                 @map("empresa_id")
+  name            String
+  instanceName    String                 @unique @map("instance_name")
+  serverUrl       String?                @map("server_url")
+  apiKey          String?                @map("api_key") @db.Text
+  webhookToken    String                 @unique @default(cuid()) @map("webhook_token")
+  status          WhatsAppInstanceStatus @default(DISCONNECTED)
+  qrCode          String?                @map("qr_code") @db.Text
+  phoneNumber     String?                @map("phone_number")
+  isDefault       Boolean                @default(false) @map("is_default")
+  lastSyncAt      DateTime?              @map("last_sync_at")
+  lastConnectedAt DateTime?              @map("last_connected_at")
+  lastError       String?                @map("last_error")
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+
+  company           Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contacts          WhatsAppContact[]
+  messages          WhatsAppMessage[]
+  campaigns         MarketingCampaign[]
+  webhookLogs       EvolutionWebhookLog[]
+
+  @@index([companyId])
+  @@index([companyId, status])
+  @@map("whatsapp_instances")
+}
+
+model WhatsAppContact {
+  id                 String    @id @default(cuid())
+  companyId          String    @map("empresa_id")
+  customerId         String?   @map("customer_id")
+  instanceId         String?   @map("instance_id")
+  remoteJid          String    @map("remote_jid")
+  phone              String
+  name               String?
+  pushName           String?   @map("push_name")
+  profilePictureUrl  String?   @map("profile_picture_url")
+  isSaved            Boolean   @default(false) @map("is_saved")
+  isGroup            Boolean   @default(false) @map("is_group")
+  fromWhatsApp       Boolean   @default(true) @map("from_whatsapp")
+  hasConversation    Boolean   @default(false) @map("has_conversation")
+  lastMessageAt      DateTime? @map("last_message_at")
+  lastMessagePreview String?   @map("last_message_preview")
+  lastMessageFromMe  Boolean?  @map("last_message_from_me")
+  trackingToken      String    @unique @default(cuid()) @map("tracking_token")
+  totalOrders        Int       @default(0) @map("total_orders")
+  totalSpent         Decimal   @default(0) @db.Decimal(10, 2) @map("total_spent")
+  lastOrderAt        DateTime? @map("last_order_at")
+  lastOrderValue     Decimal?  @db.Decimal(10, 2) @map("last_order_value")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  company           Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer          Customer?             @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  instance          WhatsAppInstance?     @relation(fields: [instanceId], references: [id], onDelete: SetNull)
+  campaignRecipients CampaignRecipient[]
+  messages          WhatsAppMessage[]
+  events            CampaignEvent[]
+  campaignOrders    Order[]               @relation("OrderCampaignContact")
+
+  @@unique([companyId, phone])
+  @@index([companyId])
+  @@index([companyId, customerId])
+  @@index([companyId, lastOrderAt])
+  @@index([companyId, totalSpent])
+  @@map("whatsapp_contacts")
+}
+
+model WhatsAppMessage {
+  id                 String                    @id @default(cuid())
+  companyId          String                    @map("empresa_id")
+  instanceId         String?                   @map("instance_id")
+  contactId          String?                   @map("contact_id")
+  campaignId         String?                   @map("campaign_id")
+  recipientId        String?                   @map("recipient_id")
+  evolutionMessageId String?                   @map("evolution_message_id")
+  direction          WhatsAppMessageDirection  @default(INBOUND)
+  fromMe             Boolean                   @default(false) @map("from_me")
+  messageType        String                    @default("text") @map("message_type")
+  content            String?                   @db.Text
+  status             WhatsAppMessageStatus     @default(RECEIVED)
+  sentAt             DateTime?                 @map("sent_at")
+  deliveredAt        DateTime?                 @map("delivered_at")
+  readAt             DateTime?                 @map("read_at")
+  raw                Json?
+  createdAt          DateTime                  @default(now()) @map("created_at")
+
+  company   Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  instance  WhatsAppInstance?  @relation(fields: [instanceId], references: [id], onDelete: SetNull)
+  contact   WhatsAppContact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  campaign  MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  recipient CampaignRecipient? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, contactId, createdAt])
+  @@index([companyId, evolutionMessageId])
+  @@index([companyId, campaignId])
+  @@index([recipientId])
+  @@map("whatsapp_messages")
+}
+
+model CampaignTemplate {
+  id          String   @id @default(cuid())
+  companyId   String   @map("empresa_id")
+  name        String
+  description String?
+  body        String   @db.Text
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  campaigns MarketingCampaign[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("campaign_templates")
+}
+
+model MarketingCampaign {
+  id                 String          @id @default(cuid())
+  companyId          String          @map("empresa_id")
+  name               String
+  description        String?
+  status             CampaignStatus  @default(DRAFT)
+  trackingCode       String          @map("tracking_code")
+  templateId         String?         @map("template_id")
+  messageBody        String          @map("message_body") @db.Text
+  segment            CampaignSegment @default(ALL)
+  segmentRules       Json?           @map("segment_rules")
+  inactiveDays       Int?            @map("inactive_days")
+  startDate          DateTime?       @map("start_date") @db.Date
+  endDate            DateTime?       @map("end_date") @db.Date
+  startTime          String          @default("09:00") @map("start_time")
+  endTime            String          @default("18:00") @map("end_time")
+  weekdays           Int[]           @default([0, 1, 2, 3, 4, 5, 6])
+  dailyLimit         Int             @default(200) @map("daily_limit")
+  intervalMinSeconds Int             @default(30) @map("interval_min_seconds")
+  intervalMaxSeconds Int             @default(90) @map("interval_max_seconds")
+  minIntervalDays    Int?            @map("min_interval_days")
+  instanceId         String?         @map("instance_id")
+  linkPath           String?         @map("link_path")
+  totalAudience      Int             @default(0) @map("total_audience")
+  launchedAt         DateTime?       @map("launched_at")
+  finishedAt         DateTime?       @map("finished_at")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+
+  company    Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  template   CampaignTemplate?    @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  instance   WhatsAppInstance?    @relation(fields: [instanceId], references: [id], onDelete: SetNull)
+  recipients CampaignRecipient[]
+  events     CampaignEvent[]
+  messages   WhatsAppMessage[]
+  orders     Order[]
+
+  @@unique([companyId, trackingCode])
+  @@index([companyId, status])
+  @@index([companyId, createdAt])
+  @@map("marketing_campaigns")
+}
+
+model CampaignRecipient {
+  id               String                   @id @default(cuid())
+  companyId        String                   @map("empresa_id")
+  campaignId       String                   @map("campaign_id")
+  contactId        String                   @map("contact_id")
+  status           CampaignRecipientStatus  @default(PENDING)
+  scheduledAt      DateTime?                @map("scheduled_at")
+  sentAt           DateTime?                @map("sent_at")
+  deliveredAt      DateTime?                @map("delivered_at")
+  readAt           DateTime?                @map("read_at")
+  repliedAt        DateTime?                @map("replied_at")
+  replyTimeSeconds Int?                     @map("reply_time_seconds")
+  attempts         Int                      @default(0)
+  lastError        String?                  @map("last_error")
+  renderedMessage  String?                  @map("rendered_message") @db.Text
+  trackingUrl      String?                  @map("tracking_url")
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
+
+  campaign MarketingCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact  WhatsAppContact    @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  messages WhatsAppMessage[]
+  events   CampaignEvent[]
+
+  @@unique([campaignId, contactId])
+  @@index([companyId, status, scheduledAt])
+  @@index([campaignId, status])
+  @@index([contactId])
+  @@map("campaign_recipients")
+}
+
+model CampaignEvent {
+  id          String            @id @default(cuid())
+  companyId   String            @map("empresa_id")
+  campaignId  String            @map("campaign_id")
+  recipientId String?           @map("recipient_id")
+  contactId   String?           @map("contact_id")
+  type        CampaignEventType
+  source      String?
+  device      String?
+  referrer    String?
+  url         String?
+  value       Decimal?          @db.Decimal(10, 2)
+  orderId     String?           @map("order_id")
+  metadata    Json?
+  occurredAt  DateTime          @default(now()) @map("occurred_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+
+  campaign  MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  recipient CampaignRecipient? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+  contact   WhatsAppContact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, campaignId, type])
+  @@index([companyId, contactId, occurredAt])
+  @@index([recipientId])
+  @@index([orderId])
+  @@map("campaign_events")
+}
+
+model EvolutionWebhookLog {
+  id          String    @id @default(cuid())
+  companyId   String?   @map("empresa_id")
+  instanceId  String?   @map("instance_id")
+  event       String
+  payload     Json
+  processedAt DateTime? @map("processed_at")
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  instance WhatsAppInstance? @relation(fields: [instanceId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([instanceId])
+  @@map("evolution_webhook_logs")
 }

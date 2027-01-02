@@ -13,6 +13,7 @@
     "lint": "eslint . --ext .js,.mjs,.ts,.tsx",
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:admin": "node scripts/admin-smoke-test.mjs",
+    "test:marketing": "node scripts/marketing-smoke-test.mjs",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

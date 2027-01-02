@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   Clock,
   Globe,
@@ -17,16 +24,18 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useMenuAnalytics } from "@/hooks/use-menu-analytics";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
+import type { TrackingAttributionDTO } from "@/types/marketing-intelligent";
 import type { PublicMenuDTO, PublicMenuProductDTO } from "@/types/menu";
 
 interface DigitalMenuProps {
   menu: PublicMenuDTO;
+  attribution?: TrackingAttributionDTO | null;
 }
 
 const HIGHLIGHT_FILTERS = [
   { id: "all", label: "Todos" },
   { id: "isFeatured", label: "Destaques" },
-  { id: "isPromo", label: "Promoções" },
+  { id: "isPromo", label: "PromoÃ§Ãµes" },
   { id: "isBestSeller", label: "Mais vendidos" },
   { id: "isNew", label: "Novidades" },
 ] as const;
@@ -50,7 +59,7 @@ function initials(name: string): string {
     .join("");
 }
 
-export function DigitalMenu({ menu }: DigitalMenuProps) {
+export function DigitalMenu({ menu, attribution = null }: DigitalMenuProps) {
   const {
     consent,
     consentReady,
@@ -68,10 +77,127 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
   const [selectedProduct, setSelectedProduct] = useState<PublicMenuProductDTO | null>(null);
   const debouncedSearch = useDebouncedValue(search, 650);
   const lastTrackedSearch = useRef("");
+  const sessionIdRef = useRef("");
+  const journeyViewedRef = useRef<Set<string>>(new Set());
+  const trackingAllowed = !consentRequired || consent === "accepted";
+
+  useEffect(() => {
+    try {
+      const key = `pedeja_campaign_session_${menu.slug}`;
+      let sessionId = window.sessionStorage.getItem(key);
+      if (!sessionId) {
+        sessionId =
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : Math.random().toString(36).slice(2);
+        window.sessionStorage.setItem(key, sessionId);
+      }
+      sessionIdRef.current = sessionId;
+    } catch {
+      sessionIdRef.current = "";
+    }
+  }, [menu.slug]);
+
+  const sendJourney = useCallback(
+    (event: string, payload: Record<string, unknown> = {}) => {
+      if (!attribution || !trackingAllowed) return;
+      try {
+        void fetch(`/api/cardapio/${encodeURIComponent(menu.slug)}/track`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            event,
+            campaignCode: attribution.campaignCode,
+            cid: attribution.cid ?? undefined,
+            sessionId: sessionIdRef.current || undefined,
+            ...payload,
+          }),
+        }).catch(() => undefined);
+      } catch {
+        // rastreamento nÃ£o bloqueia a experiÃªncia do cardÃ¡pio
+      }
+    },
+    [attribution, menu.slug, trackingAllowed],
+  );
+
+  const recordProductJourney = useCallback(
+    (product: PublicMenuProductDTO) => {
+      if (journeyViewedRef.current.has(product.id)) return;
+      journeyViewedRef.current.add(product.id);
+      sendJourney("product_view", {
+        productId: product.id,
+        productName: product.name,
+        category: product.categoryName,
+        value: product.price,
+      });
+    },
+    [sendJourney],
+  );
+
+  const handleTrackView = useCallback(
+    (product: PublicMenuProductDTO) => {
+      trackViewContent(product);
+      recordProductJourney(product);
+    },
+    [recordProductJourney, trackViewContent],
+  );
+
+  useEffect(() => {
+    if (!attribution || !trackingAllowed || typeof window === "undefined") return;
+    let visibleMs = 0;
+    let lastVisibleAt: number | null =
+      document.visibilityState === "visible" ? Date.now() : null;
+
+    const accumulate = () => {
+      const now = Date.now();
+      if (lastVisibleAt !== null) {
+        visibleMs += now - lastVisibleAt;
+        lastVisibleAt = now;
+      }
+    };
+    const flush = () => {
+      if (visibleMs >= 1000) {
+        sendJourney("menu_engagement", {
+          durationSeconds: Math.round(visibleMs / 1000),
+        });
+        visibleMs = 0;
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        lastVisibleAt = Date.now();
+      } else {
+        accumulate();
+        lastVisibleAt = null;
+        flush();
+      }
+    };
+    const handlePageHide = () => {
+      accumulate();
+      lastVisibleAt = null;
+      flush();
+    };
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        accumulate();
+        flush();
+      }
+    }, 30000);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handlePageHide);
+      accumulate();
+      flush();
+    };
+  }, [attribution, sendJourney, trackingAllowed]);
 
   const whatsappUrl = buildWhatsAppUrl(
     menu.whatsapp,
-    `Olá! Vim pelo cardápio digital da ${menu.companyName} e gostaria de fazer um pedido.`,
+    `OlÃ¡! Vim pelo cardÃ¡pio digital da ${menu.companyName} e gostaria de fazer um pedido.`,
   );
 
   useEffect(() => {
@@ -106,11 +232,13 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
   function handleOpenProduct(product: PublicMenuProductDTO) {
     setSelectedProduct(product);
     trackViewContent(product);
+    recordProductJourney(product);
   }
 
   function handleWhatsAppClick(source: string) {
     trackContact("whatsapp");
     trackGenerateLead(source);
+    sendJourney("whatsapp_click", { source });
   }
 
   function scrollToCategory(categoryId: string) {
@@ -184,7 +312,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
           )}
 
           <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/85 backdrop-blur">
-            Cardápio Digital
+            CardÃ¡pio Digital
           </span>
           <h1 className="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-balance sm:text-4xl">
             {menu.companyName}
@@ -225,7 +353,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">
-                      Endereço
+                      EndereÃ§o
                     </p>
                     <p className="mt-0.5 text-sm font-medium leading-snug text-zinc-800">
                       {menu.address}
@@ -240,7 +368,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">
-                      Horário de funcionamento
+                      HorÃ¡rio de funcionamento
                     </p>
                     <p className="mt-0.5 whitespace-pre-line text-sm font-medium leading-snug text-zinc-800">
                       {menu.openingHours}
@@ -355,7 +483,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
                 </span>
                 <p className="mt-3 font-bold">Nenhum produto encontrado</p>
                 <p className="mt-1 max-w-xs text-sm text-zinc-500">
-                  Tente buscar por outro nome ou veja as categorias do cardápio.
+                  Tente buscar por outro nome ou veja as categorias do cardÃ¡pio.
                 </p>
               </div>
             ) : (
@@ -365,7 +493,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
                     key={product.id}
                     product={product}
                     onOpen={handleOpenProduct}
-                    onVisible={trackViewContent}
+                    onVisible={handleTrackView}
                   />
                 ))}
               </div>
@@ -381,7 +509,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
                       Destaques da casa
                     </h2>
                     <p className="mt-1 text-sm text-zinc-500">
-                      Os favoritos, novidades e promoções para você escolher mais rápido.
+                      Os favoritos, novidades e promoÃ§Ãµes para vocÃª escolher mais rÃ¡pido.
                     </p>
                   </div>
                 </div>
@@ -415,7 +543,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
                         key={`highlight-${product.id}`}
                         product={product}
                         onOpen={handleOpenProduct}
-                        onVisible={trackViewContent}
+                        onVisible={handleTrackView}
                       />
                     ))}
                   </div>
@@ -428,9 +556,9 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
                 <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-zinc-100 text-zinc-400">
                   <Clock className="h-7 w-7" />
                 </span>
-                <h2 className="mt-4 text-xl font-extrabold">Cardápio em preparação</h2>
+                <h2 className="mt-4 text-xl font-extrabold">CardÃ¡pio em preparaÃ§Ã£o</h2>
                 <p className="mt-1.5 max-w-sm text-sm text-zinc-500">
-                  A empresa ainda está montando o cardápio digital. Volte em breve
+                  A empresa ainda estÃ¡ montando o cardÃ¡pio digital. Volte em breve
                   ou fale com a equipe pelo WhatsApp.
                 </p>
               </div>
@@ -457,7 +585,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
                           key={product.id}
                           product={product}
                           onOpen={handleOpenProduct}
-                          onVisible={trackViewContent}
+                          onVisible={handleTrackView}
                         />
                       ))}
                     </div>
@@ -479,7 +607,7 @@ export function DigitalMenu({ menu }: DigitalMenuProps) {
             </p>
           )}
           <p className="mt-2 text-[11px] text-zinc-400">
-            Cardápio Digital · {menu.companyName}
+            CardÃ¡pio Digital Â· {menu.companyName}
           </p>
         </div>
       </footer>

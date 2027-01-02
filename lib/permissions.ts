@@ -43,6 +43,7 @@ export type NavIcon =
   | "Package"
   | "Store"
   | "Megaphone"
+  | "MessageCircle"
   | "BarChart3"
   | "Users";
 
@@ -100,8 +101,15 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: "/marketing",
     label: "Marketing",
-    description: "Pixel, GA4, GTM e LGPD",
+    description: "Campanhas, insights e rastreamento",
     icon: "Megaphone",
+    roles: ["ADMIN"],
+  },
+  {
+    href: "/configuracoes/whatsapp",
+    label: "WhatsApp",
+    description: "Configurações > WhatsApp",
+    icon: "MessageCircle",
     roles: ["ADMIN"],
   },
   {

@@ -22,7 +22,10 @@ export async function middleware(request: NextRequest) {
   const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
   const isPublicMenuPage = pathname === "/cardapio" || pathname.startsWith("/cardapio/");
   const isPublicMenuEvents =
-    pathname.startsWith("/api/cardapio/") && pathname.endsWith("/events");
+    pathname.startsWith("/api/cardapio/") &&
+    (pathname.endsWith("/events") || pathname.endsWith("/track"));
+  const isPublicWebhook = pathname.startsWith("/api/webhooks/evolution");
+  const isPublicShortLink = pathname.startsWith("/r/");
 
   if (isAdminApi) {
     if (PUBLIC_API_PATHS.has(pathname)) {
@@ -70,7 +73,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (isPublicMenuPage) {
+  if (isPublicMenuPage || isPublicShortLink) {
+    return NextResponse.next();
+  }
+
+  if (isPublicWebhook) {
     return NextResponse.next();
   }
 

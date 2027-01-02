@@ -6,6 +6,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   Megaphone,
+  MessageCircle,
   Package,
   Store,
   Users,
@@ -26,6 +27,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   Package,
   Store,
   Megaphone,
+  MessageCircle,
   BarChart3,
   Users,
 };

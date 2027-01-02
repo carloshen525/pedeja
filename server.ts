@@ -18,6 +18,7 @@ import {
   setSocketServer,
   type SocketSession,
 } from "./lib/socket-server";
+import { startCampaignWorker } from "./services/server/campaign-worker";
 
 const dev = process.env.NODE_ENV !== "production";
 loadEnvConfig(process.cwd(), dev);
@@ -224,6 +225,7 @@ async function start() {
     console.log(
       `> ${APP_NAME} pronto em http://${hostname}:${port} (${dev ? "desenvolvimento" : "produção"})`,
     );
+    startCampaignWorker();
   });
 
   let shuttingDown = false;

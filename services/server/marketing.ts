@@ -55,6 +55,8 @@ export function toMarketingConfigDTO(config: MarketingConfig): MarketingConfigDT
     tiktokPixelId: config.tiktokPixelId,
     linkedinPartnerId: config.linkedinPartnerId,
     requireConsent: config.requireConsent,
+    campaignMinIntervalDays: config.campaignMinIntervalDays,
+    attributionWindowDays: config.attributionWindowDays,
     lastValidatedAt: config.lastValidatedAt
       ? config.lastValidatedAt.toISOString()
       : null,
@@ -160,6 +162,10 @@ export async function updateMarketingConfig(
       tiktokPixelId: tiktokId,
       linkedinPartnerId: linkedinId,
       requireConsent: input.requireConsent ?? current.requireConsent,
+      campaignMinIntervalDays:
+        input.campaignMinIntervalDays ?? current.campaignMinIntervalDays,
+      attributionWindowDays:
+        input.attributionWindowDays ?? current.attributionWindowDays,
       lastValidatedAt: null,
     },
   });

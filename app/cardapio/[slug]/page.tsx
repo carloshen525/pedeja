@@ -1,9 +1,11 @@
 import { cache } from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Store } from "lucide-react";
 import { DigitalMenu } from "@/components/menu/digital-menu";
 import { getServerBaseUrl } from "@/lib/app-url";
+import { recordMenuEntry } from "@/services/server/campaign-tracking";
 import { getPublicMenuBySlug } from "@/services/server/menu";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +22,12 @@ function absoluteUrl(baseUrl: string, url: string | null | undefined): string | 
 
 interface MenuPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+function firstParam(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
 }
 
 export async function generateMetadata({ params }: MenuPageProps): Promise<Metadata> {
@@ -81,8 +89,9 @@ export async function generateMetadata({ params }: MenuPageProps): Promise<Metad
   };
 }
 
-export default async function PublicMenuPage({ params }: MenuPageProps) {
+export default async function PublicMenuPage({ params, searchParams }: MenuPageProps) {
   const { slug } = await params;
+  const query = await searchParams;
   const baseUrl = await getServerBaseUrl();
   const result = await getCachedMenu(slug, baseUrl);
 
@@ -112,6 +121,34 @@ export default async function PublicMenuPage({ params }: MenuPageProps) {
   }
 
   const { menu } = result;
+
+  const campaignCode = firstParam(query.campanha);
+  let attribution = null;
+  if (campaignCode) {
+    try {
+      const headerList = await headers();
+      const host = headerList.get("x-forwarded-host") ?? headerList.get("host");
+      const proto =
+        headerList.get("x-forwarded-proto")?.split(",")[0]?.trim() ??
+        (process.env.NODE_ENV === "production" ? "https" : "http");
+      const entry = await recordMenuEntry({
+        slug: menu.slug,
+        campaignCode,
+        cid: firstParam(query.cid),
+        via: firstParam(query.src),
+        meta: {
+          userAgent: headerList.get("user-agent"),
+          referrer: headerList.get("referer"),
+          url: campaignCode
+            ? `${proto}://${host ?? "localhost"}/cardapio/${menu.slug}?campanha=${encodeURIComponent(campaignCode)}`
+            : null,
+        },
+      });
+      attribution = entry.attribution;
+    } catch (error) {
+      console.error("[tracking] Falha ao registrar abertura do cardápio:", error);
+    }
+  }
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -156,7 +193,7 @@ export default async function PublicMenuPage({ params }: MenuPageProps) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <DigitalMenu menu={menu} />
+      <DigitalMenu menu={menu} attribution={attribution} />
     </>
   );
 }

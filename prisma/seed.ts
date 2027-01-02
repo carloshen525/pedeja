@@ -357,7 +357,47 @@ async function seedMenuAndMarketing() {
     marketingCreated = true;
   }
 
-  return { menuCreated, marketingCreated };
+  const defaultTemplates = [
+    {
+      name: "Reativação de clientes",
+      description: "Ideal para clientes sem comprar há 30 dias ou mais.",
+      body: "Olá {{primeiro_nome}}! Sentimos sua falta na {{empresa}}. Volte hoje e aproveite as novidades do nosso cardápio: {{link}}",
+    },
+    {
+      name: "Promoção do dia",
+      description: "Divulgação rápida de promoções e novidades.",
+      body: "Oi {{primeiro_nome}}, hoje tem promoção especial na {{empresa}}! Confira as ofertas: {{link}}",
+    },
+    {
+      name: "Repetir último pedido",
+      description: "Convida o cliente a repetir o último pedido.",
+      body: "Olá {{primeiro_nome}}! Que tal repetir aquele pedido da {{empresa}}? Seu último pedido foi em {{ultimo_pedido}}. Acesse o cardápio: {{link}}",
+    },
+  ];
+  let templatesCreated = 0;
+  for (const template of defaultTemplates) {
+    const existing = await prisma.campaignTemplate.findUnique({
+      where: {
+        companyId_name: {
+          companyId: DEFAULT_COMPANY_ID,
+          name: template.name,
+        },
+      },
+      select: { id: true },
+    });
+    if (!existing) {
+      await prisma.campaignTemplate.create({
+        data: {
+          companyId: DEFAULT_COMPANY_ID,
+          ...template,
+          active: true,
+        },
+      });
+      templatesCreated += 1;
+    }
+  }
+
+  return { menuCreated, marketingCreated, templatesCreated };
 }
 
 async function seedCatalog() {
@@ -428,7 +468,7 @@ async function main() {
   const menu = await seedMenuAndMarketing();
 
   console.log(
-    `[seed] Planos criados: ${plansCreated} | Empresa padrão criada: ${companyCreated ? "sim" : "não"} | Master criado: ${masterCreated ? "sim" : "não"} | Configurações criadas: ${platformSettingsCreated ? "sim" : "não"} | Usuários criados: ${usersCreated} | Categorias garantidas: ${catalog.categories} | Produtos criados: ${catalog.products} | Cardápio criado: ${menu.menuCreated ? "sim" : "não"} | Marketing criado: ${menu.marketingCreated ? "sim" : "não"}`,
+    `[seed] Planos criados: ${plansCreated} | Empresa padrão criada: ${companyCreated ? "sim" : "não"} | Master criado: ${masterCreated ? "sim" : "não"} | Configurações criadas: ${platformSettingsCreated ? "sim" : "não"} | Usuários criados: ${usersCreated} | Categorias garantidas: ${catalog.categories} | Produtos criados: ${catalog.products} | Cardápio criado: ${menu.menuCreated ? "sim" : "não"} | Marketing criado: ${menu.marketingCreated ? "sim" : "não"} | Modelos de campanha criados: ${menu.templatesCreated}`,
   );
 }
 
